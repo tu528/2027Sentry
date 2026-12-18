@@ -8,12 +8,9 @@
 #include "motor.h"
 
 
-#define MAX_SPEED 3000.0f	/* wheel rpm (M3508 no-load ~482) */
-float clamp_speed(float target)
+namespace
 {
-	if (target > MAX_SPEED) return MAX_SPEED;
-	if (target < -MAX_SPEED) return -MAX_SPEED;
-	return target;
+constexpr float INV_SQRT_2 = 0.70710678118f;
 }
 
 void CONTROL::Init(std::vector<Motor*> motor)
@@ -44,7 +41,7 @@ void CONTROL::Control_Pantile(int32_t ch_yaw, int32_t ch_pitch)
 	ch_yaw *= (1.f);//方向相反修改这里正负
 	float adjangle = this->pantile.sensitivity * 3.0f;
 	ctrl.pantile.mark_yaw -= (float)(adjangle * ch_yaw) / (2.0f * PI / 8192.0f);
-	if (ctrl.mode = FOLLOWSPIN)
+	if (ctrl.mode == FOLLOWSPIN)
 	{
 		ctrl.pantile.keep_angle -= (float)(adjangle * ch_yaw) / (2.0f * PI / 8192.0f);
 	}
@@ -77,10 +74,9 @@ void CONTROL::PANTILE::Update()
 	}
 	else if (ctrl.mode == FOLLOWSPIN)
 	{
-		//ω底盘 = 四轮自转分量平均电机RPM ×(2π / 60) × 轮半径 / (减速比 ×(半轴距 + 半轮距))
-		DMmotor[0].tiffSpeed = (can1_motor[0].curspeed + can1_motor[1].curspeed +
-			can1_motor[2].curspeed + can1_motor[3].curspeed) / 4.0f *(2 * PI / 60) 
-			* WHEEL_RADIUS / (GEAR_RATIO * (AXLE_DISTANCE + WHEEL_DISTANCE));
+        float vx, vy, wz;
+        ctrl.chassis.EstimateVelocity(vx, vy, wz);
+        DMmotor[0].tiffSpeed = wz;
 		ctrl.pantile.Keep_Pantile(keep_angle, imu_pantile);
 		DMmotor[0].targetPos = mark_yaw;
 	}
@@ -92,51 +88,65 @@ void CONTROL::PANTILE::Update()
 }
 
 
-void CONTROL::CHASSIS::Keep_Direction()
-{
-	float rad = DMmotor[0].GetPosition() - para.initial_yaw ;
-	if (rad > PI) rad -= 2*PI;
-	if (rad < -PI) rad += 2*PI;
-	speedx = (int32_t)(ctrl.chassis.speed_x * cosf(rad) - ctrl.chassis.speed_y * sinf(rad));
-	speedy = (int32_t)(ctrl.chassis.speed_x * sinf(rad) + ctrl.chassis.speed_y * cosf(rad));
-}
-
 void CONTROL::CHASSIS::Update()
 {
-	if (ctrl.mode == RESET)
-	{
-		can1_motor[0].setspeed = 0;
-		can1_motor[1].setspeed = 0;
-		can1_motor[2].setspeed = 0;
-		can1_motor[3].setspeed = 0;
-	}
-	else if (ctrl.mode == FOLLOW)
-	{
-		Keep_Direction();
-	}
-	else if (ctrl.mode == FOLLOWSPIN)
-	{
-		Keep_Direction();
-		speedz = speed_z;
-	}
-	uint32_t ramp_slope;
-	{
-		ramp_slope = (fabsf(speedz) > (fabsf(speedx) + fabsf(speedy)))
-			? 190 * 5
-			: 150 * 5;
-	}
-	float target2 = -clamp_speed(-speedx * 0.707f - speedy * 0.707f + speedz);
-	float target3 = -clamp_speed(-speedx * 0.707f + speedy * 0.707f + speedz);
-	float target0 = -clamp_speed(speedx * 0.707f + speedy * 0.707f + speedz);
-	float target1 = -clamp_speed(speedx * 0.707f - speedy * 0.707f + speedz);
+    if (ctrl.mode != FOLLOW && ctrl.mode != FOLLOWSPIN)
+    {
+        for (auto& wheel : can1_motor)
+            wheel.setspeed = 0;
+        return;
+    }
 
-	can1_motor[0].setspeed = (int32_t)Ramp(target0, can1_motor[0].setspeed, ramp_slope);
-	can1_motor[1].setspeed = (int32_t)Ramp(target1, can1_motor[1].setspeed, ramp_slope);
-	can1_motor[2].setspeed = (int32_t)Ramp(target2, can1_motor[2].setspeed, ramp_slope);
-	can1_motor[3].setspeed = (int32_t)Ramp(target3, can1_motor[3].setspeed, ramp_slope);
+    // 把云台参考系下的平移指令转到底盘坐标系。
+    const float yawOffset = ctrl.GetDelta(DMmotor[0].GetPosition() - para.initial_yaw);
+    const float c = cosf(yawOffset);
+    const float s = sinf(yawOffset);
+    const float speedx = speed_x * c - speed_y * s;
+    const float speedy = speed_x * s + speed_y * c;
+    const float speedz = ctrl.mode == FOLLOWSPIN ? speed_z : 0.f;
+
+    const float linear = hypotf(speedx, speedy);
+    const float linearScale = linear > config.max_linear_mps ? config.max_linear_mps / linear : 1.f;
+    const float vx = speedx * linearScale * INV_SQRT_2;
+    const float vy = speedy * linearScale * INV_SQRT_2;
+    const float yaw = fmaxf(-config.max_yaw_radps, fminf(config.max_yaw_radps, speedz));
+    const float rotation = yaw * config.center_to_wheel_m;
+    const float wheel_speed_mps[CHASSIS_MOTOR_NUM] = {
+         vx + vy + rotation, // 左前
+         vx - vy + rotation, // 左后
+        -vx - vy + rotation, // 右后
+        -vx + vy + rotation  // 右前
+    };
+
+    const float wheelLimit = fminf(config.max_wheel_mps,
+                                 CHASSIS_MOTOR_MAX_RPM * CHASSIS_MPS_PER_RPM);
+    float scale = 1.f;
+    for (float speed : wheel_speed_mps)
+    {
+        if (fabsf(speed) > wheelLimit)
+            scale = fminf(scale, wheelLimit / fabsf(speed));
+    }
+    const uint32_t rampSlope = fabsf(rotation) > fabsf(vx) + fabsf(vy) ? 190U * 5U : 150U * 5U;
+    for (unsigned i = 0; i < CHASSIS_MOTOR_NUM; ++i)
+    {
+        const float rpm = config.wheel_sign[i] * wheel_speed_mps[i] * scale / CHASSIS_MPS_PER_RPM;
+        can1_motor[i].setspeed = static_cast<int32_t>(Ramp(rpm, can1_motor[i].setspeed, rampSlope));
+    }
 }
 
+void CONTROL::CHASSIS::EstimateVelocity(float& vx, float& vy, float& wz) const
+{
+    float wheel_speed_mps[CHASSIS_MOTOR_NUM];
+    for (unsigned i = 0; i < CHASSIS_MOTOR_NUM; ++i)
+        wheel_speed_mps[i] = can1_motor[i].curspeed * config.wheel_sign[i] * CHASSIS_MPS_PER_RPM;
 
+    vx = (wheel_speed_mps[0] + wheel_speed_mps[1] - wheel_speed_mps[2] - wheel_speed_mps[3])
+         * (0.5f * INV_SQRT_2);
+    vy = (wheel_speed_mps[0] - wheel_speed_mps[1] - wheel_speed_mps[2] + wheel_speed_mps[3])
+         * (0.5f * INV_SQRT_2);
+    wz = (wheel_speed_mps[0] + wheel_speed_mps[1] + wheel_speed_mps[2] + wheel_speed_mps[3])
+         / (4.f * config.center_to_wheel_m);
+}
 
 float CONTROL::CHASSIS::Ramp(float setval, float curval, uint32_t RampSlope)
 {

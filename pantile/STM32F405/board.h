@@ -35,7 +35,7 @@ struct BoardComm
      */
     void Init(CAN* bus, uint32_t txId, uint32_t rxId, uint8_t nodeId = BOARD_NODE_GIMBAL);
     void SendControl(GimbalToChassis msg);   /* 云台板用 */
-    void OnCanRx(uint32_t stdId, const uint8_t* data);//中断接收
+    void OnCanRx(const CAN& source, uint32_t stdId, const uint8_t* data);//中断接收
     /* 取最近收到的帧，没有新帧返回 false */
     bool GetChassisState(ChassisToGimbal& out);
 

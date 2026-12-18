@@ -12,6 +12,9 @@
 #define CAN2_MOTOR_NUM 0
 
 #define CHASSIS_MOTOR_NUM 4
+
+constexpr float CHASSIS_MAX_LINEAR_MPS = 2.5f;
+constexpr float CHASSIS_MAX_YAW_RADPS = 6.f;
 #define PANTILE_MOTOR_NUM 2
 #define SHOOTER_MOTOR_NUM 2
 #define SUPPLY_MOTOR_NUM 1

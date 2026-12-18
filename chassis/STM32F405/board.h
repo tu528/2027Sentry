@@ -33,7 +33,7 @@ struct BoardComm
      */
     void Init(CAN* bus, uint32_t txId, uint32_t rxId, uint8_t nodeId = BOARD_NODE_GIMBAL);
     void SendState(ChassisToGimbal msg);     /* 底盘板用 */
-    void OnCanRx(uint32_t stdId, const uint8_t* data);//中断接接受
+    void OnCanRx(const CAN& source, uint32_t stdId, const uint8_t* data);//中断接接受
     bool GetControl(GimbalToChassis& out);/* 取最近收到的帧，没有新帧返回 false */
     void Tick1ms();
     bool IsOnline() const;

@@ -5,12 +5,6 @@
 #include "PID.h"
 #include "kalman.h"
 #include "label.h"
-#define WHEEL_RADIUS_MM 47.5f//ÂÖ¾¶
-#define GEAR_RATIO      36.0f//¼õËÙ±È
-#define AXLE_DISTANCE   1.0f//Öá¾à
-#define WHEEL_DISTANCE  1.0f//ÂÖ¾à
-#define WHEEL_RADIUS      WHEEL_RADIUS_MM / 1000.0f//ÂÖ°ë¾¶£¨m£©
-
 constexpr auto MAXSPEED = 5000;
 //constexpr auto ADJUSTSPEED = 3000;
 

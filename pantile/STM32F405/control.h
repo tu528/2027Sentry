@@ -20,7 +20,7 @@ public:
 
 
 		PID chassis_reset{};
-		int32_t speedx{}, speedy{}, speedz{};
+		float speedx{}, speedy{}, speedz{};  // m/s、m/s、rad/s
 		
 		void Keep_Direction();
 

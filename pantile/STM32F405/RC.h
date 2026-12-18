@@ -51,12 +51,15 @@ public:
 	bool Shift_mode();
 	void RC_CheckState();
 	void RC_Control();
+	bool Online() const;
 
 private:
 	QueueHandle_t* queueHandler = NULL;
 	BaseType_t pd_Rx, pd_Tx;
 	UART* m_uart;
 	uint8_t m_frame[UART_MAX_LEN]{};
+	uint32_t last_frame_ms = 0;
+	bool received = false;
 };
 
 extern RC rc;

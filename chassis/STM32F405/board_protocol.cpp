@@ -6,6 +6,15 @@
  * 帧结构体、ID、时序常量仍然留在 board_protocol.h。
  */
 #include "board_protocol.h"
+#include <cmath>
+
+int16_t BoardEncodeSpeed(float value)
+{
+    if (!std::isfinite(value))
+        return 0;
+    const float milli = value * 1000.f;
+    return static_cast<int16_t>(lroundf(fmaxf(-32768.f, fminf(32767.f, milli))));
+}
 
 /* ------------------------------------------------------------------ */
 /* 打包：应用变量 -> 帧字段                                            */
@@ -18,7 +27,7 @@ void BoardPackState(ChassisToGimbal& out, int16_t vx, int16_t vy, int16_t wz, ui
     out.vy     = vy;
     out.wz     = wz;
     out.status = status;
-    out.rsv    = 0U;    /* 保留位恒写 0，将来可当版本号用 */
+    out.rsv    = BOARD_STATE_PHYSICAL_SPEED;
 }
 
 void BoardPackCtrl(GimbalToChassis& out, int16_t vx, int16_t vy, int16_t wz,

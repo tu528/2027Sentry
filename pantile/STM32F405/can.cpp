@@ -22,9 +22,9 @@ void CAN::Init(CAN_TypeDef* instance)
 	hcan.Init.RFLM = DISABLE;				//��ֹ�����������
 	hcan.Init.TXFP = DISABLE;				//�������ȼ���EANBLE:ID���� DISABLE:��������
 	HAL_CAN_Init(&hcan);					//����HAL���ʼ������
-	HAL_CAN_Transmit_IT(&hcan);				//����CANͨ�ŷ����ж�
-	HAL_CAN_Receive_IT(&hcan, CAN_FIFO0);	//����CANͨ�Ž����ж�
+
 	InitFilter();
+	HAL_CAN_Receive_IT(&hcan, CAN_FIFO0);	//����CANͨ�Ž����ж�
 }
 
 /*
@@ -130,7 +130,13 @@ HAL_StatusTypeDef CAN::Transmit(const uint32_t ID, const uint8_t* const pData, c
 		return HAL_TIMEOUT;
 	}
 
-	HAL_StatusTypeDef status = HAL_CAN_Transmit(&hcan, 1);
+    const HAL_StatusTypeDef status = HAL_CAN_Transmit(&hcan, 1);
+    if (status != HAL_OK)
+    {
+        __HAL_CAN_CANCEL_TRANSMIT(&hcan, CAN_TXMAILBOX_0);
+        __HAL_CAN_CANCEL_TRANSMIT(&hcan, CAN_TXMAILBOX_1);
+        __HAL_CAN_CANCEL_TRANSMIT(&hcan, CAN_TXMAILBOX_2);
+    }
 
 	//ready = status != HAL_ERROR;// == HAL_OK;
 	return status;
@@ -147,9 +153,10 @@ void HAL_CAN_RxCpltCallback(CAN_HandleTypeDef* hcan)
 	/* 1) board link frames: dispatch, never fall through to StdId-0x201 */
 	if (id >= BOARD_ID_FIRST && id <= BOARD_ID_LAST)
 	{
-		if (hcan->pRxMsg->DLC == 8U)
+		if (hcan == &can2.hcan && hcan->pRxMsg->DLC == 8U && hcan->pRxMsg->IDE == CAN_ID_STD &&
+            hcan->pRxMsg->RTR == CAN_RTR_DATA)
 		{
-			board.OnCanRx(id, hcan->pRxMsg->Data);
+			board.OnCanRx(can2, id, hcan->pRxMsg->Data);
 		}
 		__HAL_CAN_ENABLE_IT(hcan, CAN_IT_FMP0);
 		return;

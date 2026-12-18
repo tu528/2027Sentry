@@ -11,13 +11,12 @@ public:
 	uint8_t init_DM = 0;//不知道干嘛的，先放着
 	Motor* chassis_motor[CHASSIS_MOTOR_NUM]{};
 	
-	enum MODE { TEST, RC, AUTOAIM, RESET, ROTATION, FOLLOW, FOLLOWSPIN, SEPARATE, FIRE, STOP } mode;
+	enum MODE { TEST, RC, AUTOAIM, RESET, ROTATION, FOLLOW, FOLLOWSPIN, SEPARATE, FIRE, STOP } mode = RESET;
 	struct CHASSIS
 	{
 		PID chassis_reset{};
-		int32_t speedx{}, speedy{}, speedz{};
-		int32_t speed_x{}, speed_y{}, speed_z{};
-		void Keep_Direction();
+        float speed_x{}, speed_y{}, speed_z{}; // m/s、m/s、rad/s
+        void EstimateVelocity(float& vx, float& vy, float& wz) const;
 		void Update();
 		float Ramp(float setval, float curval, uint32_t RampSlope);
 	};

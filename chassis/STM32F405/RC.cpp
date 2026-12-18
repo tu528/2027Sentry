@@ -80,58 +80,11 @@ void RC::RC_CheckState() {
 
 void RC::RC_Control()
 {
-
-	if (ctrl.mode != CONTROL::RESET)
-	{
-
-	}
-	switch (ctrl.mode)
-	{
-	case CONTROL::TEST:
-
-		break;
-
-	case CONTROL::ROTATION:
-
-		break;
-
-	case CONTROL::FOLLOW:
-
-		if (rc.ch[1] >= 30 || rc.ch[1] <= -30)
-		{
-			ctrl.chassis.speedx = rc.ch[1] * para.max_speed / 660.f;
-		}
-		else
-		{
-			ctrl.chassis.speedx = 0;
-		}
-		if (rc.ch[0] >= 30 || rc.ch[0] <= -30)
-		{
-			ctrl.chassis.speedy = rc.ch[0] * para.max_speed / 660.f;
-		}
-		else
-		{
-			ctrl.chassis.speedy = 0;
-		}
-		break;
-
-	case CONTROL::SEPARATE:
-
-		break;
-
-	case CONTROL::AUTOAIM:
-
-		break;
-
-	default:
-		ctrl.chassis.speedx = 0;
-		ctrl.chassis.speedy = 0;
-		ctrl.chassis.speedz = 0;
-		break;
-	}
+    const bool follow = ctrl.mode == CONTROL::FOLLOW || ctrl.mode == CONTROL::FOLLOWSPIN;
+    ctrl.chassis.speed_x = follow && abs(rc.ch[1]) >= 30 ? rc.ch[1] * config.max_linear_mps / 660.f : 0.f;
+    ctrl.chassis.speed_y = follow && abs(rc.ch[0]) >= 30 ? -rc.ch[0] * config.max_linear_mps / 660.f : 0.f;
+    ctrl.chassis.speed_z = ctrl.mode == CONTROL::FOLLOWSPIN ? config.max_yaw_radps : 0.f;
 }
-	
-	
 
 void RC::Decode()
 {
@@ -139,7 +92,7 @@ void RC::Decode()
 		return;  // ªÚ’ﬂ±®¥Ì
 	}
 	else {
-		pd_Rx = xQueueReceive(*queueHandler, m_frame, NULL);
+		if (xQueueReceive(*queueHandler, m_frame, 0) != pdTRUE) return;
 	}
 
 	if (sizeof(m_frame) < 18) return;

@@ -8,10 +8,29 @@
 全局变量用extern声明，避免头文件多次引用multiple defined
 */
 
-#define CAN1_MOTOR_NUM 4
+#define CAN1_MOTOR_NUM CHASSIS_MOTOR_NUM
 #define CAN2_MOTOR_NUM 0
 
 #define CHASSIS_MOTOR_NUM 4
+
+constexpr float CHASSIS_MOTOR_MAX_RPM = 3000.f;
+constexpr bool CHASSIS_USE_BOARD_COMMAND = true;
+
+struct CONFIG
+{
+    float center_to_wheel_m = 0.284925f;
+    float wheel_radius_m = 0.075f;
+    float wheel_ratio = 16.f;
+    int8_t wheel_sign[CHASSIS_MOTOR_NUM] = {1, 1, 1, 1}; // FL, RL, RR, FR
+    float max_linear_mps = 2.5f;
+    float max_yaw_radps = 6.f;
+    float max_wheel_mps = 1.8f;
+};
+
+constexpr CONFIG config{};
+constexpr float CHASSIS_MPS_PER_RPM = 6.28318530718f * config.wheel_radius_m /
+                                      (60.f * config.wheel_ratio);
+
 #define PANTILE_MOTOR_NUM 0
 #define SHOOTER_MOTOR_NUM 0
 #define SUPPLY_MOTOR_NUM 0

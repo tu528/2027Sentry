@@ -79,7 +79,8 @@ void MotorUpdateTask(void* pvParameters)
 	{
 	TickType_t xlastWakeTime = xTaskGetTickCount();
 	
-		for (auto& motor : can1_motor)motor.Ontimer(can1.data, can1.temp_data);
+		for (auto& wheel : can1_motor)
+			wheel.Ontimer(can1.data, can1.temp_data);
 
 		/*for (auto& motor : can2_motor)motor.Ontimer(can2.data, can2.temp_data);*/
 
@@ -121,8 +122,10 @@ void ControlTask(void* pvParameters)
 {
 	while (true)
 	{
-		rc.Update();
-		ctrl.chassis.Update();
+        board.Board_Receive();
+        if (!CHASSIS_USE_BOARD_COMMAND)
+            rc.Update();
+        ctrl.chassis.Update();
 		ctrl.pantile.Update();
 		vTaskDelay(5);
 	}
@@ -133,7 +136,6 @@ void DecodeTask(void* pvParameters)
 	while (true)
 	{
 		rc.Decode();
-		board.Board_Receive();
 		imu_pantile.Decode();
 		vTaskDelay(5);
 	}

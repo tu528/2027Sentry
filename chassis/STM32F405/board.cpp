@@ -35,7 +35,7 @@ static uint8_t BoardSeqAdvance(uint8_t next)
     return (uint8_t)((next + 1U) & 0x0FU);
 }
 
-//实收序号相对期望序号的差值：0 连续，1~8 丢了几个，9~15 重复或乱序
+//实收序号相对期望序号的差值：0 连续，1~6 丢了几个，7~15 重复或乱序
 static uint8_t BoardSeqGap(uint8_t expected, uint8_t got) 
 {
     return (uint8_t)((got - expected) & 0x0FU);
@@ -48,7 +48,7 @@ static bool BoardSeqIsStale(uint8_t lastSeq, uint8_t seq)
     {
         return false;   /* 上电第一帧，还没有参考值 */
     }
-    return BoardSeqGap((uint8_t)((lastSeq + 1U) & 0x0FU), seq) > 8U;
+    return BoardSeqGap((uint8_t)((lastSeq + 1U) & 0x0FU), seq) >= 7U;
 }
 
 void BoardComm::Reset()
@@ -85,38 +85,26 @@ void BoardComm::Init(CAN* bus, uint32_t txId, uint32_t rxId, uint8_t nodeId)//�
     nodeId_ = nodeId;
 }
 
-void BoardComm::OnCanRx(uint32_t stdId, const uint8_t* data)//板间信息中断回调函数
+void BoardComm::OnCanRx(const CAN& source, uint32_t stdId, const uint8_t* data)
 {
-	if (bus_ == nullptr || data == nullptr)//can总线或数据为空，直接返回
-	{
-		return;
-	}
-	if (stdId != rxId_)//接收的id不匹配，直接返回
-	{
-		return;
-	}
-	memcpy(&shadowCtrl_, data, sizeof(shadowCtrl_));//更新影子帧
+    if (&source != bus_ || stdId != rxId_ || !data)
+        return;
+    GimbalToChassis packet;
+    memcpy(&packet, data, sizeof(packet));
+    if (!(packet.flags & BOARD_CTRL_PHYSICAL_SPEED))
+        return;
 
-    /* 序号没前进的帧算旧帧（重复或乱序），它不代表新指令 */
-    const bool isStale = BoardSeqIsStale(lastSeq_, shadowCtrl_.seq);
-    if (isStale)
+    ++rxCount_;
+    if (BoardSeqIsStale(lastSeq_, packet.seq))
     {
-        staleCnt_++;        //只记账：收到了，但没有新内容 
+        ++staleCnt_;
+        return;
     }
-    else
-    {
-        freshCtrl_ = true;  //有新指令可以取了 
-    }
-    CheckSeq(shadowCtrl_.seq);
-    rxCount_++;
-    /* 只有新帧才算"链路还活着"：重复帧/乱序帧不刷新超时、也不推进状态机。
-       否则对端卡死、一直重发同一帧时，本板会永远显示在线却永远收到同一条指令。 */
-    if (!isStale)
-    {
-        /* 记录这一帧的到达时刻（系统节拍 = 1 kHz = 毫秒），Tick1ms() 用差值判断超时 */
-        lastRxTick_ = xTaskGetTickCountFromISR();
-        OnValidFrame();
-    }
+    CheckSeq(packet.seq);
+    shadowCtrl_ = packet;
+    freshCtrl_ = true;
+    lastRxTick_ = xTaskGetTickCountFromISR();
+    OnValidFrame();
 }
 
 void BoardComm::CheckSeq(uint8_t seq)//统计丢帧数
@@ -127,11 +115,11 @@ void BoardComm::CheckSeq(uint8_t seq)//统计丢帧数
         lastSeq_ = seq;
         return;
     }
-    /* 按期待值算差值：0 = 连续，1~8 = 中间丢了几个，9~15 = 重复或乱序 */
+    /* 按期待值算差值：0 = 连续，1~6 = 中间丢了几个，7~15 = 重复或乱序 */
     uint8_t expect = (uint8_t)((lastSeq_ + 1U) & 0x0FU);
     uint8_t delta  = BoardSeqGap(expect, seq);
-    /* 只统计合理的丢帧；重复帧和乱序帧的 delta 是 15，统计进去会虚增 */
-    if (delta != 0U && delta <= 8U)
+    /* 只统计已经接收的帧的丢帧数 */
+    if (delta != 0U && delta < 7U)
     {
         lost_ += delta;
     }
@@ -173,6 +161,7 @@ void BoardComm::Tick1ms()
 {
     /* 用 1 kHz 系统节拍算"距上一帧多少毫秒"，不再依赖本函数被调用的周期。
        32 位无符号相减天然处理回绕（1 kHz 下约 49 天一圈）。 */
+    taskENTER_CRITICAL();
     const uint32_t now     = xTaskGetTickCount();
     const uint32_t silence = now - lastRxTick_;
 
@@ -185,12 +174,15 @@ void BoardComm::Tick1ms()
         state_ = LINK_WARN;
     }
     /* 再离线：超过阈值就进入安全态，对外输出清零 */
-    if ((state_ == LINK_ONLINE || state_ == LINK_WARN || state_ == LINK_RECOVER) &&
+    if (state_ != LINK_OFFLINE &&
         silence > BOARD_OFFLINE_MS)
     {
         state_ = LINK_OFFLINE;
         EnterSafe();
+        lastSeq_ = 0xFFU;
+        recoverCnt_ = 0;
     }
+    taskEXIT_CRITICAL();
 }
 
 void BoardComm::EnterSafe()
@@ -225,19 +217,22 @@ bool BoardComm::IsOnline() const//判断链路是否在线
     return state_ == LINK_ONLINE;
 }
 
-void BoardComm::Update_ReceiveData()//更新收到的数据
+void BoardComm::Update_ReceiveData()
 {
-    if (board.IsOnline())
+    if (!CHASSIS_USE_BOARD_COMMAND)
+        return;
+
+    if (IsOnline() && (Ctrl.mode == BOARD_MODE_FOLLOW || Ctrl.mode == BOARD_MODE_FOLLOW_SPIN))
     {
-        ctrl.chassis.speed_x = board.Ctrl.vx;
-        ctrl.chassis.speed_y = board.Ctrl.vy;
-        ctrl.chassis.speed_z = board.Ctrl.wz;
+        ctrl.mode = Ctrl.mode == BOARD_MODE_FOLLOW ? CONTROL::FOLLOW : CONTROL::FOLLOWSPIN;
+        ctrl.chassis.speed_x = BoardDecodeSpeed(Ctrl.vx);
+        ctrl.chassis.speed_y = BoardDecodeSpeed(Ctrl.vy);
+        ctrl.chassis.speed_z = BoardDecodeSpeed(Ctrl.wz);
     }
     else
     {
-        ctrl.chassis.speed_x = 0;
-        ctrl.chassis.speed_y = 0;
-        ctrl.chassis.speed_z = 0;
+        ctrl.mode = CONTROL::RESET;
+        ctrl.chassis.speed_x = ctrl.chassis.speed_y = ctrl.chassis.speed_z = 0.f;
     }
 }
 
@@ -248,13 +243,13 @@ void BoardComm::Board_Receive(void)// 每 5 ms 调一次：把影子帧拷贝到
     Update_ReceiveData();
 }
 
-void BoardComm::Update_TransmitData()//更新要打包的数据
-{ 
-    /* 把四个驱动轮的转速平均一下当作 vx 上报，单位沿用 rpm */
-    const int16_t vx =(int16_t)((can1_motor[0].curspeed + can1_motor[1].curspeed +
-         can1_motor[2].curspeed + can1_motor[3].curspeed) / 4);
-    const uint8_t status = board.IsOnline() ? (uint8_t)BOARD_ST_ONLINE : 0U;
-    BoardPackState(board.State, vx, 0, 0, status);
+void BoardComm::Update_TransmitData()
+{
+    float vx, vy, wz;
+    ctrl.chassis.EstimateVelocity(vx, vy, wz);
+    const uint8_t status = (IsOnline() ? BOARD_ST_ONLINE : 0U)
+                         | (ctrl.mode == CONTROL::RESET ? BOARD_ST_DISABLED : 0U);
+    BoardPackState(State, BoardEncodeSpeed(vx), BoardEncodeSpeed(vy), BoardEncodeSpeed(wz), status);
 }
 
 void BoardComm::SendState(ChassisToGimbal msg)//底盘->云台发送
@@ -266,7 +261,7 @@ void BoardComm::SendState(ChassisToGimbal msg)//底盘->云台发送
     /* 先把"当前待发序号"填进帧，发送成功之后才推进 txSeq_。
        失败（邮箱满 / HAL_BUSY / 总线异常）时序号原地不动，下一次用同一个
        序号重发：这样接收端看到的序号差只反映真实丢帧，不会被"发失败的尝试"
-       虚增，也就不容易跨过 BoardSeqIsStale() 的 8 帧阈值。 */
+       虚增，也就不容易跨过 BoardSeqIsStale() 的 接收窗口。 */
     msg.seq = BoardSeqCurrent(txSeq_);
     if (bus_->Transmit(txId_, (const uint8_t*)&msg, (uint8_t)sizeof(msg)) != HAL_OK)
     {

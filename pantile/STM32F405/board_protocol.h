@@ -63,32 +63,43 @@
 #define BOARD_ST_DISABLED       0x04U
 #define BOARD_ST_ONLINE         0x08U
 
+// Speed-unit revision. Old RPM frames leave these fields at zero.
+constexpr uint8_t BOARD_CTRL_PHYSICAL_SPEED = 0x01U;
+constexpr uint8_t BOARD_STATE_PHYSICAL_SPEED = 1U;
+constexpr uint8_t BOARD_MODE_STOP = 0U;
+constexpr uint8_t BOARD_MODE_FOLLOW = 1U;
+constexpr uint8_t BOARD_MODE_FOLLOW_SPIN = 2U;
+
 #pragma pack(push, 1)
 
 //云台 -> 底盘：运动指令 + 云台反馈
 typedef struct
 {
-    int16_t vx;         /* speed x, rpm */
-    int16_t vy;         /* speed y, rpm */
-    int16_t wz;         /* rotation term, rpm */
+    int16_t vx;         /* linear velocity X, mm/s */
+    int16_t vy;         /* linear velocity Y, mm/s */
+    int16_t wz;         /* angular velocity Z, mrad/s */
     int8_t  yaw_deg;    /* 云台相对角，-180 ~ 180 度 */
     uint8_t seq  : 4;   /* 序号 0~15，溢出回绕 */
     uint8_t mode : 2;   /* 应用层模式 */
-    uint8_t flags: 2;   /* 应用层标志 */
+    uint8_t flags: 2;   /* bit 0: physical speed units */
 } GimbalToChassis;
 
 //底盘 -> 云台：实际运动量 + 底盘状态
 typedef struct
 {
-    int16_t vx;         /* speed x, rpm */
-    int16_t vy;         /* speed y, rpm */
-    int16_t wz;         /* rotation term, rpm */
+    int16_t vx;         /* linear velocity X, mm/s */
+    int16_t vy;         /* linear velocity Y, mm/s */
+    int16_t wz;         /* angular velocity Z, mrad/s */
     uint8_t status;     /* BOARD_ST_* 状态位 */
     uint8_t seq : 4;    /* 序号 0~15 */
-    uint8_t rsv : 4;    /* 保留 */
+    uint8_t rsv : 4;    /* speed-unit revision */
 } ChassisToGimbal;
 
 #pragma pack(pop)
+
+// 控制层用 m/s、rad/s，协议帧用 mm/s、mrad/s。
+int16_t BoardEncodeSpeed(float value);
+inline float BoardDecodeSpeed(int16_t value) { return value * 0.001f; }
 
 /* 编译期保险：结构体长度一旦变化就报错，避免悄悄破坏对端解析 */
 static_assert(sizeof(GimbalToChassis) == 8, "GimbalToChassis 必须正好 8 字节");

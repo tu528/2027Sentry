@@ -1,6 +1,7 @@
 #include "label.h"
 #include "RC.h"
 #include "control.h"
+#include <cstring>
 
 void RC::Init(UART* huart, USART_TypeDef* Instance, const uint32_t BaudRate)
 {
@@ -11,8 +12,13 @@ void RC::Init(UART* huart, USART_TypeDef* Instance, const uint32_t BaudRate)
 
 void RC::OnRC()
 {
-	RC_CheckState();
-	RC_Control();
+    taskENTER_CRITICAL();
+    if (Online())
+        RC_CheckState();
+    else
+        ctrl.mode = CONTROL::RESET;
+    RC_Control();
+    taskEXIT_CRITICAL();
 
 	if (Shift_mode())
 	{
@@ -77,126 +83,62 @@ void RC::RC_CheckState() {
 	}
 }
 
-void RC::RC_Control() {
+bool RC::Online() const
+{
+    return received && HAL_GetTick() - last_frame_ms <= 100U;
+}
 
-	if (ctrl.mode != CONTROL::RESET)
-	{
-		if (rc.ch[1] >= 30 || rc.ch[1] <= -30)
-		{
-			ctrl.chassis.speedx = rc.ch[1] * para.max_speed / 660.f;
-		}
-		else
-		{
-			ctrl.chassis.speedx = 0;
-		}
-		if (rc.ch[0] >= 30 || rc.ch[0] <= -30)
-		{
-			ctrl.chassis.speedy = rc.ch[0] * para.max_speed / 660.f;
-		}
-		else
-		{
-			ctrl.chassis.speedy = 0;
-		}
-	}
-		//switch (ctrl.mode)
-		//{
-		//case CONTROL::TEST:
-		//
-		//	break;
-
-		//case CONTROL::ROTATION:
-
-		//	break;
-
-		//case CONTROL::FOLLOW:
-
-		//	break;
-
-		//case CONTROL::SEPARATE:
-
-		//	break;
-
-		//case CONTROL::AUTOAIM:
-
-		//	break;
-
-		//case CONTROL::FIRE:
-	
-		//	break;
-
-		//case CONTROL::STOP:
-
-		//	break;
-
-		//case CONTROL::SPINNING:
-
-		//	break;
-
-		//default:
-		//	ctrl.chassis.speedx = 0;
-		//	ctrl.chassis.speedy = 0;
-		//	ctrl.chassis.speedz = 0;
-		//	break;
-		
-	
-	else {
-		can1_motor[0].setspeed = 0;
-		can1_motor[1].setspeed = 0;
-		can1_motor[2].setspeed = 0;
-		can1_motor[3].setspeed = 0;
-		/*can1_motor[4].setspeed = 0;
-		can1_motor[5].setspeed = 0;
-		can1_motor[6].setspeed = 0;
-		can1_motor[7].setspeed = 0;
-		can2_motor[0].setspeed = 0;
-		can2_motor[1].setspeed = 0;
-		can2_motor[2].setspeed = 0;
-		can2_motor[3].setspeed = 0;
-		can2_motor[4].setspeed = 0;
-		can2_motor[5].setspeed = 0;
-		can2_motor[6].setspeed = 0;*/
-		/*DMmotor[0].setSpeed = 0;
-		DMmotor[1].setSpeed = 0;
-		DMmotor[2].setSpeed = 0;*/
-	}
+void RC::RC_Control()
+{
+    const bool follow = ctrl.mode == CONTROL::FOLLOW;
+    const bool spin = ctrl.mode == CONTROL::SPINNING;
+    const auto physicalSpeed = [](int16_t channel, float limit) {
+        if (abs(channel) < 30)
+            return 0.f;
+        const int32_t bounded = channel > 660 ? 660 : (channel < -660 ? -660 : channel);
+        return bounded * limit / 660.f;
+    };
+    ctrl.chassis.speedx = follow ? physicalSpeed(rc.ch[1], CHASSIS_MAX_LINEAR_MPS) : 0.f;
+    ctrl.chassis.speedy = follow ? physicalSpeed(-rc.ch[0], CHASSIS_MAX_LINEAR_MPS) : 0.f;
+    ctrl.chassis.speedz = spin ? physicalSpeed(rc.ch[2], CHASSIS_MAX_YAW_RADPS) : 0.f;
 }
 
 void RC::Decode()
 {
-	if (queueHandler == NULL || *queueHandler == NULL) {
-		return;  // 或者报错
-	}
-	else {
-		pd_Rx = xQueueReceive(*queueHandler, m_frame, NULL);
-	}
+    if (!queueHandler || !*queueHandler || xQueueReceive(*queueHandler, m_frame, 0) != pdTRUE)
+        return;
 
-	if (sizeof(m_frame) < 18) return;
-	if ((m_frame[0] | m_frame[1] | m_frame[2] | m_frame[3] | m_frame[4] | m_frame[5]) == 0)return;
+    uint32_t arrival;
+    memcpy(&arrival, m_frame + UART_MAX_LEN - sizeof(arrival), sizeof(arrival));
+    const int16_t ch0 = ((m_frame[0] | m_frame[1] << 8) & 0x07FF) - 1024;
+    const int16_t ch1 = ((m_frame[1] >> 3 | m_frame[2] << 5) & 0x07FF) - 1024;
+    const int16_t ch2 = ((m_frame[2] >> 6 | m_frame[3] << 2 | m_frame[4] << 10) & 0x07FF) - 1024;
+    const int16_t ch3 = ((m_frame[4] >> 1 | m_frame[5] << 7) & 0x07FF) - 1024;
+    const uint8_t s0 = (m_frame[5] >> 6) & 3U;
+    const uint8_t s1 = (m_frame[5] >> 4) & 3U;
+    if (!s0 || !s1 || abs(ch0) > 700 || abs(ch1) > 700 || abs(ch2) > 700 || abs(ch3) > 700 ||
+        HAL_GetTick() - arrival > 100U)
+        return;
 
-	rc.ch[0] = ((m_frame[0] | m_frame[1] << 8) & 0x07FF) - 1024;
-	rc.ch[1] = ((m_frame[1] >> 3 | m_frame[2] << 5) & 0x07FF) - 1024;
-	rc.ch[2] = ((m_frame[2] >> 6 | m_frame[3] << 2 | m_frame[4] << 10) & 0x07FF) - 1024;
-	rc.ch[3] = ((m_frame[4] >> 1 | m_frame[5] << 7) & 0x07FF) - 1024;
-	if (rc.ch[0] <= 8 && rc.ch[0] >= -8)rc.ch[0] = 0;
-	if (rc.ch[1] <= 8 && rc.ch[1] >= -8)rc.ch[1] = 0;
-	if (rc.ch[2] <= 8 && rc.ch[2] >= -8)rc.ch[2] = 0;
-	if (rc.ch[3] <= 8 && rc.ch[3] >= -8)rc.ch[3] = 0;
-
-	pre_rc.s[0] = rc.s[0];
-	pre_rc.s[1] = rc.s[1];
-
-	rc.s[0] = ((m_frame[5] >> 4) & 0x0C) >> 2;
-	rc.s[1] = ((m_frame[5] >> 4) & 0x03);
-
-	pc.x = m_frame[6] | (m_frame[7] << 8);
-	pc.y = m_frame[8] | (m_frame[9] << 8);
-	pc.z = m_frame[10] | (m_frame[11] << 8);
-	pc.press_l = m_frame[12];
-	pc.press_r = m_frame[13];
-
-	pc.key_h = m_frame[15];//按键的高位部分R F G Z X C 
-	pc.key_l = m_frame[14];//按键的低8位 W S A D SHIFT CTRL Q E
-
+    taskENTER_CRITICAL();
+    pre_rc.s[0] = rc.s[0];
+    pre_rc.s[1] = rc.s[1];
+    rc.ch[0] = abs(ch0) <= 8 ? 0 : ch0;
+    rc.ch[1] = abs(ch1) <= 8 ? 0 : ch1;
+    rc.ch[2] = abs(ch2) <= 8 ? 0 : ch2;
+    rc.ch[3] = abs(ch3) <= 8 ? 0 : ch3;
+    rc.s[0] = s0;
+    rc.s[1] = s1;
+    pc.x = m_frame[6] | (m_frame[7] << 8);
+    pc.y = m_frame[8] | (m_frame[9] << 8);
+    pc.z = m_frame[10] | (m_frame[11] << 8);
+    pc.press_l = m_frame[12];
+    pc.press_r = m_frame[13];
+    pc.key_l = m_frame[14];
+    pc.key_h = m_frame[15];
+    last_frame_ms = arrival;
+    received = true;
+    taskEXIT_CRITICAL();
 }
 
 bool RC::Shift_mode()

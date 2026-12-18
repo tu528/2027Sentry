@@ -32,9 +32,9 @@ void CAN::Init(CAN_TypeDef* instance)
 	hcan.Init.RFLM = DISABLE;				// 关闭接收 FIFO 锁定（溢出时覆盖旧报文）
 	hcan.Init.TXFP = DISABLE;				// 关闭发送优先级：ENABLE 按 ID 优先，DISABLE 按请求顺序
 	HAL_CAN_Init(&hcan);					// 调用 HAL 初始化 CAN 外设
-	HAL_CAN_Transmit_IT(&hcan);				// 启动 CAN 发送中断
-	HAL_CAN_Receive_IT(&hcan, CAN_FIFO0);	// 启动 CAN 接收中断（FIFO0）
+
 	InitFilter();
+	HAL_CAN_Receive_IT(&hcan, CAN_FIFO0);	// 启动 CAN 接收中断（FIFO0）
 }
 
 /*
@@ -140,7 +140,13 @@ HAL_StatusTypeDef CAN::Transmit(const uint32_t ID, const uint8_t* const pData, c
 		return HAL_TIMEOUT;
 	}
 
-	HAL_StatusTypeDef status = HAL_CAN_Transmit(&hcan, 1);
+    const HAL_StatusTypeDef status = HAL_CAN_Transmit(&hcan, 1);
+    if (status != HAL_OK)
+    {
+        __HAL_CAN_CANCEL_TRANSMIT(&hcan, CAN_TXMAILBOX_0);
+        __HAL_CAN_CANCEL_TRANSMIT(&hcan, CAN_TXMAILBOX_1);
+        __HAL_CAN_CANCEL_TRANSMIT(&hcan, CAN_TXMAILBOX_2);
+    }
 
 	//ready = status != HAL_ERROR;// == HAL_OK;
 	return status;
@@ -155,7 +161,8 @@ void HAL_CAN_RxCpltCallback(CAN_HandleTypeDef* hcan)
 	const uint32_t id = hcan->pRxMsg->StdId;
 	const uint8_t* d  = hcan->pRxMsg->Data;
 
-	if (hcan->pRxMsg->DLC == 8U)
+	if (hcan->pRxMsg->DLC == 8U && hcan->pRxMsg->IDE == CAN_ID_STD &&
+            hcan->pRxMsg->RTR == CAN_RTR_DATA)
 	{
 		CAN* bus = (hcan == &can1.hcan) ? &can1
 		         : (hcan == &can2.hcan) ? &can2
@@ -185,7 +192,7 @@ void HAL_CAN_RxCpltCallback(CAN_HandleTypeDef* hcan)
 			else if (id >= BOARD_ID_FIRST && id <= BOARD_ID_LAST)
 			{
 				/* 板间通信帧：只有 CAN2 上存在 */
-				board.OnCanRx(id, d);
+				board.OnCanRx(*bus, id, d);
 			}
 		}
 	}

@@ -27,9 +27,9 @@ UART& UART::Init(USART_TypeDef* Instance, const uint32_t BaudRate)
 {
 	huart.Instance = Instance;								//设置串口通道
 	huart.Init.BaudRate = BaudRate;							//设置波特率
-	huart.Init.WordLength = UART_WORDLENGTH_8B;				//传输数据字长，8位
+	huart.Init.WordLength = BaudRate == 100000U ? UART_WORDLENGTH_9B : UART_WORDLENGTH_8B;				//传输数据字长，8位
 	huart.Init.StopBits = UART_STOPBITS_1;					//停止位字长，1位
-	huart.Init.Parity = UART_PARITY_NONE;					//无奇偶效验位
+	huart.Init.Parity = BaudRate == 100000U ? UART_PARITY_EVEN : UART_PARITY_NONE;					//无奇偶效验位
 	huart.Init.Mode = UART_MODE_TX_RX;						//收发模式
 	huart.Init.HwFlowCtl = UART_HWCONTROL_NONE;				//无硬件流
 	huart.Init.OverSampling = UART_OVERSAMPLING_16;			//16倍过采样，去除干扰

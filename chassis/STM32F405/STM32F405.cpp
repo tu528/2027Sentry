@@ -29,13 +29,14 @@
 #include "Power_read.h"
 
 
+// CAN1 底盘四轮，顺序为左前、左后、右后、右前。
 Motor can1_motor[CAN1_MOTOR_NUM] = {
-	//四个底盘电机
-    Motor(M3508,SPD,chassis, ID1, PID(10.f, 0.0f, 1.5f,0.f)),
-	Motor(M3508,SPD,chassis, ID2, PID(10.f, 0.0f, 1.5f,0.f)),
-	Motor(M3508,SPD,chassis, ID3, PID(10.f, 0.0f, 1.5f,0.f)),
-	Motor(M3508,SPD,chassis, ID4, PID(10.f, 0.0f, 1.5f,0.f))
+    Motor(M3508, SPD, chassis, ID1, PID(10.f, 0.0f, 1.5f, 0.f)),
+    Motor(M3508, SPD, chassis, ID2, PID(10.f, 0.0f, 1.5f, 0.f)),
+    Motor(M3508, SPD, chassis, ID3, PID(10.f, 0.0f, 1.5f, 0.f)),
+    Motor(M3508, SPD, chassis, ID4, PID(10.f, 0.0f, 1.5f, 0.f)),
 };
+
 DMMOTOR DMmotor[1] = {
 	DMMOTOR(DM_ID1, MIT, YAW)
 };//大YAW电机
@@ -74,12 +75,7 @@ int main(void)
 	//xuc.Init(&uart6, USART6, 115200);
 
 	para.Init();
-	ctrl.Init(std::vector<Motor*>{
-		    & can1_motor[0],
-			& can1_motor[1],
-			& can1_motor[2],
-			& can1_motor[3]
-	});
+    ctrl.Init({&can1_motor[0], &can1_motor[1], &can1_motor[2], &can1_motor[3]});
 	task.Init();
 	for (;;);	
 }
