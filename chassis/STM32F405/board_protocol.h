@@ -63,7 +63,7 @@
 // Speed-unit revision. Old RPM frames leave these fields at zero.
 constexpr uint8_t BOARD_CTRL_PHYSICAL_SPEED = 0x01U;
 constexpr uint8_t BOARD_STATE_PHYSICAL_SPEED = 1U;
-constexpr uint8_t BOARD_MODE_STOP = 0U;
+constexpr uint8_t BOARD_MODE_RESET = 0U;
 constexpr uint8_t BOARD_MODE_FOLLOW = 1U;
 constexpr uint8_t BOARD_MODE_FOLLOW_SPIN = 2U;
 
@@ -87,7 +87,7 @@ typedef struct
     int16_t vx;         /* linear velocity X, mm/s */
     int16_t vy;         /* linear velocity Y, mm/s */
     int16_t wz;         /* angular velocity Z, mrad/s */
-    uint8_t status;     /* BOARD_ST_* 状态位 */
+    uint8_t status;     /* BOARD_ST_* */
     uint8_t seq : 4;    /* 序号 0~15 */
     uint8_t rsv : 4;    /* speed-unit revision */
 } ChassisToGimbal;

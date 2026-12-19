@@ -37,9 +37,6 @@ Motor can1_motor[CAN1_MOTOR_NUM] = {
     Motor(M3508, SPD, chassis, ID4, PID(10.f, 0.0f, 1.5f, 0.f)),
 };
 
-DMMOTOR DMmotor[1] = {
-	DMMOTOR(DM_ID1, MIT, YAW)
-};//大YAW电机
 
 
 CAN can1, can2;

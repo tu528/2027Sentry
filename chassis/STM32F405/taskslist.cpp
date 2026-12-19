@@ -9,7 +9,6 @@
 #include "control.h"
 #include "led.h"
 #include "delay.h"
-#include "HTmotor.h"
 #include "Power_read.h"
 extern float Kp = 10;
 extern float Kd = 0.6;
@@ -84,9 +83,6 @@ void MotorUpdateTask(void* pvParameters)
 
 		/*for (auto& motor : can2_motor)motor.Ontimer(can2.data, can2.temp_data);*/
 
-		DMmotor[0].State_Decode(can2, can2.jointidata)
-		.DMmotor_Ontimer(can2, DMmotor[0].Kp, DMmotor[0].Kd, can2.jointpdata[0]);
-
 	vTaskDelayUntil(&xlastWakeTime, pdMS_TO_TICKS(2));//开始执行该任务之后1ms再执行该任务
 }
 }
@@ -99,9 +95,6 @@ void CanTransimtTask(void* pvParameters)
 		board.Board_Transmit();//该函数本身已分频，无需进switch再分频，后续可优化区域段
 		switch ((timer.counter++) % 3)
 		{
-		case 0:
-				DMmotor[0].DMmotor_transmit(1);
-			break;
 		case 1:
 			can1.Transmit(0x1ff, can1.temp_data + 8);//ID为5~8的电机的发送帧
 			can2.Transmit(0x1ff, can2.temp_data + 8);
@@ -126,7 +119,6 @@ void ControlTask(void* pvParameters)
         if (!CHASSIS_USE_BOARD_COMMAND)
             rc.Update();
         ctrl.chassis.Update();
-		ctrl.pantile.Update();
 		vTaskDelay(5);
 	}
 }
@@ -146,7 +138,6 @@ void ArmTask(void* pvParameters)
 	
 	while (true)
 	{
-		DMmotor[0].DMmotorinit();
 		power.Send();
 		vTaskDelay(100);
 	}

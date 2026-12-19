@@ -248,7 +248,7 @@ void BoardComm::Update_TransmitData()
     float vx, vy, wz;
     ctrl.chassis.EstimateVelocity(vx, vy, wz);
     const uint8_t status = (IsOnline() ? BOARD_ST_ONLINE : 0U)
-                         | (ctrl.mode == CONTROL::RESET ? BOARD_ST_DISABLED : 0U);
+          | (ctrl.mode == CONTROL::RESET ? BOARD_ST_DISABLED : 0U);
     BoardPackState(State, BoardEncodeSpeed(vx), BoardEncodeSpeed(vy), BoardEncodeSpeed(wz), status);
 }
 

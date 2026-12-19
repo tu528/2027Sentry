@@ -35,7 +35,8 @@ Motor can1_motor[CAN1_MOTOR_NUM] = {
 	Motor(M6020,POS,pantile, ID4, PID(10.f, 0.0f, 1.5f,0.f),PID(10.f, 0.0f, 1.5f,0.f))
 };
 
-DMMOTOR DMmotor[2] = {
+DMMOTOR DMmotor[3] = {
+	DMMOTOR(DM_ID1, MIT, YAW),
 	DMMOTOR(DM_ID2, P_S, PITCH_U),
 	DMMOTOR(DM_ID3, P_S, PITCH_D),
 };

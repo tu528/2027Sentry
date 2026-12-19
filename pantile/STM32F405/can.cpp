@@ -22,9 +22,9 @@ void CAN::Init(CAN_TypeDef* instance)
 	hcan.Init.RFLM = DISABLE;				//��ֹ�����������
 	hcan.Init.TXFP = DISABLE;				//�������ȼ���EANBLE:ID���� DISABLE:��������
 	HAL_CAN_Init(&hcan);					//����HAL���ʼ������
-
-	InitFilter();
+	HAL_CAN_Transmit_IT(&hcan);				//����CANͨ�ŷ����ж�
 	HAL_CAN_Receive_IT(&hcan, CAN_FIFO0);	//����CANͨ�Ž����ж�
+	InitFilter();
 }
 
 /*
@@ -130,13 +130,7 @@ HAL_StatusTypeDef CAN::Transmit(const uint32_t ID, const uint8_t* const pData, c
 		return HAL_TIMEOUT;
 	}
 
-    const HAL_StatusTypeDef status = HAL_CAN_Transmit(&hcan, 1);
-    if (status != HAL_OK)
-    {
-        __HAL_CAN_CANCEL_TRANSMIT(&hcan, CAN_TXMAILBOX_0);
-        __HAL_CAN_CANCEL_TRANSMIT(&hcan, CAN_TXMAILBOX_1);
-        __HAL_CAN_CANCEL_TRANSMIT(&hcan, CAN_TXMAILBOX_2);
-    }
+	HAL_StatusTypeDef status = HAL_CAN_Transmit(&hcan, 1);
 
 	//ready = status != HAL_ERROR;// == HAL_OK;
 	return status;
@@ -153,8 +147,8 @@ void HAL_CAN_RxCpltCallback(CAN_HandleTypeDef* hcan)
 	/* 1) board link frames: dispatch, never fall through to StdId-0x201 */
 	if (id >= BOARD_ID_FIRST && id <= BOARD_ID_LAST)
 	{
-		if (hcan == &can2.hcan && hcan->pRxMsg->DLC == 8U && hcan->pRxMsg->IDE == CAN_ID_STD &&
-            hcan->pRxMsg->RTR == CAN_RTR_DATA)
+		if (hcan == &can2.hcan && hcan->pRxMsg->DLC == 8U &&
+			hcan->pRxMsg->IDE == CAN_ID_STD && hcan->pRxMsg->RTR == CAN_RTR_DATA)
 		{
 			board.OnCanRx(can2, id, hcan->pRxMsg->Data);
 		}
@@ -162,10 +156,12 @@ void HAL_CAN_RxCpltCallback(CAN_HandleTypeDef* hcan)
 		return;
 	}
 
-	/* 2) DM motor feedback (master id 1) */
-	if (hcan != &can1.hcan && id == 1U)
+	/* 2) DM motor feedback: Master ID equals motor ID (1 through 3). */
+	if (hcan == &can2.hcan && (id >= 1U && id <= 3U) &&
+		hcan->pRxMsg->IDE == CAN_ID_STD && hcan->pRxMsg->RTR == CAN_RTR_DATA &&
+		hcan->pRxMsg->DLC == 8U)
 	{
-		memcpy(can2.jointidata, hcan->pRxMsg->Data, sizeof(uint8_t) * 8);
+		memcpy(can2.jointidata[id - 1U], hcan->pRxMsg->Data, sizeof(can2.jointidata[0]));
 		__HAL_CAN_ENABLE_IT(hcan, CAN_IT_FMP0);
 		return;
 	}

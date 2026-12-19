@@ -15,23 +15,23 @@ public:
 	struct CHASSIS
 	{
 		PID chassis_reset{};
-        float speed_x{}, speed_y{}, speed_z{}; // m/s、m/s、rad/s
+		float speedx{}, speedy{}, speedz{}; // m/s、m/s、rad/s底盘坐标系
+        float speed_x{}, speed_y{}, speed_z{}; // m/s、m/s、rad/s云台坐标系
         void EstimateVelocity(float& vx, float& vy, float& wz) const;
 		void Update();
 		float Ramp(float setval, float curval, uint32_t RampSlope);
 	};
 	struct PANTILE
 	{
-		enum PID_MODE { POS = 0, SPEED = 1 };
 		enum TYPE { YAW };
+		enum PID_MODE { POS = 0, SPEED = 1 };
 		float  mark_yaw{};
 		float keep_angle{};
 		float pos_error{};
 		float speed_error{};
-		PID pantile_PID[3] = { { 0.04f,0.f,0.f },{ 0.05f,0.f,0.f },{ 0.f,0.f,0.f } };
+		PID pantile_PID = { 0.04f,0.f,0.f };
 		PID yaw_PID[2] = { { 10.f, 0.f, 1.5f }, { 10.f, 0.f ,1.5f } };
 		const float sensitivity = 2.5f;
-		void Update();
 		void Keep_Pantile(float angleKeep, IMU frameOfReference);
 	};
 	CHASSIS chassis;

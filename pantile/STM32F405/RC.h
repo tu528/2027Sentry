@@ -58,7 +58,7 @@ private:
 	BaseType_t pd_Rx, pd_Tx;
 	UART* m_uart;
 	uint8_t m_frame[UART_MAX_LEN]{};
-	uint32_t last_frame_ms = 0;
+	TickType_t last_frame_tick{};
 	bool received = false;
 };
 

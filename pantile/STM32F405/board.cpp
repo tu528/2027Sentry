@@ -242,9 +242,9 @@ void BoardComm::Update_TransmitData()
     taskENTER_CRITICAL();
     const bool ready = IsOnline() && rc.Online();
     const uint8_t mode = ready && ctrl.mode == CONTROL::FOLLOW ? BOARD_MODE_FOLLOW
-                       : ready && ctrl.mode == CONTROL::SPINNING ? BOARD_MODE_FOLLOW_SPIN
-                       : BOARD_MODE_STOP;
-    const bool moving = mode != BOARD_MODE_STOP;
+                       : ready && ctrl.mode == CONTROL::FOLLOWSPIN ? BOARD_MODE_FOLLOWSPIN
+                       : BOARD_MODE_RESET;
+    const bool moving = mode != BOARD_MODE_RESET;
     const float vx = moving ? ctrl.chassis.speedx : 0.f;
     const float vy = moving ? ctrl.chassis.speedy : 0.f;
     const float wz = moving ? ctrl.chassis.speedz : 0.f;

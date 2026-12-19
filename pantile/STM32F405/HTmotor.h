@@ -3,8 +3,9 @@
 #include <cmath>
 #include <cstring>
 #include <cmath>
-#include"label.h"
+#include "label.h"
 #include "can.h"
+#include "pid.h"
 
 constexpr auto MAXHIGH = 0.35;//轮腿最高伸展高度，待测
 constexpr auto MINHIGH = 0.133;
@@ -55,6 +56,7 @@ public:
 
 	float angle[2]{}, setAngle{}, deltaAngle{};//认为是安装电机时，初始姿态的电机与连杆夹角；
 	float pos{}, setPos{};//转子位置，也是反馈回来的角度
+	float targetSpeed{}, targetPos{},tiffSpeed;;//MIT模式下的目标位置，速度，前馈
 	float curSpeed, setSpeed;
 	float posStd{};
 	float current, setCurrent;
@@ -89,4 +91,4 @@ public:
 
 };
 
-extern DMMOTOR DMmotor[2];
+extern DMMOTOR DMmotor[3];

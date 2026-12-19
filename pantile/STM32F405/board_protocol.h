@@ -66,9 +66,9 @@
 // Speed-unit revision. Old RPM frames leave these fields at zero.
 constexpr uint8_t BOARD_CTRL_PHYSICAL_SPEED = 0x01U;
 constexpr uint8_t BOARD_STATE_PHYSICAL_SPEED = 1U;
-constexpr uint8_t BOARD_MODE_STOP = 0U;
+constexpr uint8_t BOARD_MODE_RESET = 0U;
 constexpr uint8_t BOARD_MODE_FOLLOW = 1U;
-constexpr uint8_t BOARD_MODE_FOLLOW_SPIN = 2U;
+constexpr uint8_t BOARD_MODE_FOLLOWSPIN = 2U;
 
 #pragma pack(push, 1)
 

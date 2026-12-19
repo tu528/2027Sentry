@@ -1,7 +1,6 @@
 #include "control.h"
 #include "tim.h"
 #include "judgement.h"
-#include "HTmotor.h"
 #include "board_protocol.h"
 #include "board.h"
 #include "pid.h"
@@ -31,60 +30,16 @@ void CONTROL::Init(std::vector<Motor*> motor)
 			break;
 		}
 	}
-	ctrl.pantile.mark_yaw = para.initial_yaw;//上电后的初始角度
-	DMmotor[0].targetPos = ctrl.pantile.mark_yaw;
 }
 
 
 void CONTROL::Control_Pantile(int32_t ch_yaw, int32_t ch_pitch)
 {
-	ch_yaw *= (1.f);//方向相反修改这里正负
-	float adjangle = this->pantile.sensitivity * 3.0f;
-	ctrl.pantile.mark_yaw -= (float)(adjangle * ch_yaw) / (2.0f * PI / 8192.0f);
-	if (ctrl.mode == FOLLOWSPIN)
-	{
-		ctrl.pantile.keep_angle -= (float)(adjangle * ch_yaw) / (2.0f * PI / 8192.0f);
-	}
+
 }
 void CONTROL::PANTILE::Keep_Pantile(float angleKeep, IMU frameOfReference)
 {
-	float delta = 0, adjust = sensitivity;
-	delta = ctrl.GetDelta(angleKeep - frameOfReference.GetAngleYaw());
-	if (delta <= -PI) delta += 2*PI;
-	else if (delta >= PI) delta -= 2*PI;
-	if (abs(delta) >= 0.001f) mark_yaw += pantile_PID[PANTILE::YAW].Delta(delta);
 	
-}//小陀螺实现函数可能要换个写法
-
-void CONTROL::PANTILE::Update()
-{
-
-	if (mark_yaw > PI ) mark_yaw -= 2*PI;
-	if (mark_yaw < -PI) mark_yaw += 2*PI;
-
-	if (ctrl.mode == RESET)
-	{
-		DMmotor[0].targetPos = DMmotor[0].GetPosition();
-		DMmotor[0].tiffSpeed = 0;;
-	}
-	else if (ctrl.mode == FOLLOW)
-	{
-		DMmotor[0].targetPos = mark_yaw;
-		DMmotor[0].tiffSpeed = 0;
-	}
-	else if (ctrl.mode == FOLLOWSPIN)
-	{
-        float vx, vy, wz;
-        ctrl.chassis.EstimateVelocity(vx, vy, wz);
-        DMmotor[0].tiffSpeed = wz;
-		ctrl.pantile.Keep_Pantile(keep_angle, imu_pantile);
-		DMmotor[0].targetPos = mark_yaw;
-	}
-	pos_error = ctrl.GetDelta(DMmotor[0].targetPos - DMmotor[0].GetPosition()); //最短路径：把角度误差归一化到 [-PI, PI]
-	DMmotor[0].targetSpeed = yaw_PID[PANTILE::POS].Position(pos_error, 10000.f);
-	speed_error = DMmotor[0].tiffSpeed + DMmotor[0].targetSpeed - DMmotor[0].GetSpeed();
-	DMmotor[0].setTorque = yaw_PID[PANTILE::SPEED].Position(speed_error, 10000.f);
-
 }
 
 
@@ -97,13 +52,9 @@ void CONTROL::CHASSIS::Update()
         return;
     }
 
-    // 把云台参考系下的平移指令转到底盘坐标系。
-    const float yawOffset = ctrl.GetDelta(DMmotor[0].GetPosition() - para.initial_yaw);
-    const float c = cosf(yawOffset);
-    const float s = sinf(yawOffset);
-    const float speedx = speed_x * c - speed_y * s;
-    const float speedy = speed_x * s + speed_y * c;
-    const float speedz = ctrl.mode == FOLLOWSPIN ? speed_z : 0.f;
+    speedx = speed_x;
+    speedy = speed_y;
+    speedz = ctrl.mode == FOLLOWSPIN ? speed_z : 0.f;
 
     const float linear = hypotf(speedx, speedy);
     const float linearScale = linear > config.max_linear_mps ? config.max_linear_mps / linear : 1.f;
@@ -134,12 +85,11 @@ void CONTROL::CHASSIS::Update()
     }
 }
 
-void CONTROL::CHASSIS::EstimateVelocity(float& vx, float& vy, float& wz) const
+void CONTROL::CHASSIS::EstimateVelocity(float& vx, float& vy, float& wz) const//求平均速度
 {
     float wheel_speed_mps[CHASSIS_MOTOR_NUM];
     for (unsigned i = 0; i < CHASSIS_MOTOR_NUM; ++i)
         wheel_speed_mps[i] = can1_motor[i].curspeed * config.wheel_sign[i] * CHASSIS_MPS_PER_RPM;
-
     vx = (wheel_speed_mps[0] + wheel_speed_mps[1] - wheel_speed_mps[2] - wheel_speed_mps[3])
          * (0.5f * INV_SQRT_2);
     vy = (wheel_speed_mps[0] - wheel_speed_mps[1] - wheel_speed_mps[2] + wheel_speed_mps[3])

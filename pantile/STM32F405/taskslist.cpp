@@ -84,10 +84,11 @@ void MotorUpdateTask(void* pvParameters)
 
 		/*for (auto& motor : can2_motor)motor.Ontimer(can2.data, can2.temp_data);*/
 
-		DMmotor[0].State_Decode(can2, can2.jointidata)
-			.DMmotor_Ontimer(can2, DMmotor[1].Kp, DMmotor[1].Kd, can2.jointpdata[0]);
-		DMmotor[1].State_Decode(can2, can2.jointidata)
-			.DMmotor_Ontimer(can2, DMmotor[1].Kp, DMmotor[1].Kd, can2.jointpdata[0]);
+		for (auto& motor : DMmotor)
+		{
+			motor.State_Decode(can2, can2.jointidata)
+				.DMmotor_Ontimer(can2, motor.Kp, motor.Kd, can2.jointpdata[motor.ID - 1U]);
+		}
 
 
 	vTaskDelayUntil(&xlastWakeTime, pdMS_TO_TICKS(2));//开始执行该任务之后1ms再执行该任务
@@ -96,18 +97,16 @@ void MotorUpdateTask(void* pvParameters)
 
 void CanTransimtTask(void* pvParameters)
 {
+	uint32_t slot = 0;
 	while (true)
 	{
 
 		board.Board_Transmit();
 		TickType_t xlastWakeTime1 = xTaskGetTickCount();
 
-		switch ((timer.counter++) % 3)
+		DMmotor[slot].DMmotor_transmit(DMmotor[slot].ID);
+		switch (slot)
 		{
-		case 0:
-				DMmotor[0].DMmotor_transmit(1);
-				DMmotor[1].DMmotor_transmit(2);
-			break;
 		case 1:
 			can1.Transmit(0x1ff, can1.temp_data + 8);
 			/*can2.Transmit(0x1ff, can2.temp_data + 8);*/
@@ -119,6 +118,7 @@ void CanTransimtTask(void* pvParameters)
 			break;
 		}
 		
+		slot = (slot + 1U) % 3U;
 		vTaskDelayUntil(&xlastWakeTime1, pdMS_TO_TICKS(1));//开始执行该任务之后1ms再执行该任务
 
 	}
@@ -130,6 +130,7 @@ void ControlTask(void* pvParameters)
 	{
 		rc.Update();
 		ctrl.pantile.Update();
+		ctrl.chassis.Update();
 		ctrl.shooter.Update();
 		vTaskDelay(5);
 	}
@@ -152,7 +153,8 @@ void ArmTask(void* pvParameters)
 	while (true)
 	{
 		
-		DMmotor[0].DMmotorinit();
+		for (auto& motor : DMmotor)
+			motor.DMmotorinit();
 		//power.Send();
 		vTaskDelay(100);
 	}

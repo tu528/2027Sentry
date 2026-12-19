@@ -80,10 +80,7 @@ void RC::RC_CheckState() {
 
 void RC::RC_Control()
 {
-    const bool follow = ctrl.mode == CONTROL::FOLLOW || ctrl.mode == CONTROL::FOLLOWSPIN;
-    ctrl.chassis.speed_x = follow && abs(rc.ch[1]) >= 30 ? rc.ch[1] * config.max_linear_mps / 660.f : 0.f;
-    ctrl.chassis.speed_y = follow && abs(rc.ch[0]) >= 30 ? -rc.ch[0] * config.max_linear_mps / 660.f : 0.f;
-    ctrl.chassis.speed_z = ctrl.mode == CONTROL::FOLLOWSPIN ? config.max_yaw_radps : 0.f;
+    
 }
 
 void RC::Decode()

@@ -12,9 +12,6 @@
 #define CAN2_MOTOR_NUM 0
 
 #define CHASSIS_MOTOR_NUM 4
-
-constexpr float CHASSIS_MAX_LINEAR_MPS = 2.5f;
-constexpr float CHASSIS_MAX_YAW_RADPS = 6.f;
 #define PANTILE_MOTOR_NUM 2
 #define SHOOTER_MOTOR_NUM 2
 #define SUPPLY_MOTOR_NUM 1
@@ -35,7 +32,8 @@ class PARAMETER
 {
 public:
 
-	float pitch_max{}, imu_pitch_max{}, pitch_min{}, imu_pitch_min{}, orgin_pitch{}, initial_pitch{}, initial_yaw{};
+	float pitch_D_max{},pitch_U_max{}, imu_pitch_max{},pitch_U_min{},pitch_D_min{}, imu_pitch_min{},
+		orgin_pitch{}, initial_pitch_U{}, initial_yaw_U{}, initial_yaw_D{}, initial_pitch_D, stretch_pitch_U, stretch_pitch_D;
 	int32_t ace_speed{}, max_speed{}, rota_speed{};
 	int32_t pitch_speed{}, yaw_speed{};
 

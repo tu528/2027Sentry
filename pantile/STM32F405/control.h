@@ -14,28 +14,31 @@ public:
 	Motor* shooter_motor[SHOOTER_MOTOR_NUM]{};
 	Motor* supply_motor[SUPPLY_MOTOR_NUM]{};
 	
-	enum MODE { TEST, RC, AUTOAIM, RESET, ROTATION, SPINNING, FOLLOW, SEPARATE, FIRE, STOP } mode;
+	enum MODE { TEST,UNFOLD ,FOLD, AUTOAIM, RESET, ROTATION, SPINNING, FOLLOW, FOLLOWSPIN, FIRE, SEPARATE } mode;
 	struct CHASSIS
 	{
-
-
 		PID chassis_reset{};
-		float speedx{}, speedy{}, speedz{};  // m/s、m/s、rad/s
-		
+		float speed_x{}, speed_y{}, speed_z{};
+		float speedx{}, speedy{}, speedz{};
 		void Keep_Direction();
-
 		void Update();
 		float Ramp(float setval, float curval, uint32_t RampSlope);
 	};
 
 	struct PANTILE
 	{
-		enum TYPE { YAW, PITCH };
-		float mark_pitch{}, mark_yaw{};
-		PID pantile_PID[3] = { {0.04f,0.f,0.f},{0.05f,0.f,0.f}, {0.f,0.f,0.f} };
+		enum TYPE { YAW_U, YAW_D, PITCH };
+		enum PID_MODE { POS = 0, SPEED = 1 };
+		float mark_pitch{}, mark_yaw_U{}, mark_yaw_D{};
+		float keep_angle{};
+		float pos_error{};
+		float speed_error{};
+		PID pantile_PID = {0.04f,0.f,0.f};
+		PID yaw_PID[2] = { { 10.f, 0.f, 1.5f },{ 10.f, 0.f ,1.5f } };
 		const float sensitivity = 2.5f;
+		void Control_Pantile(int32_t ch_yaw, int32_t ch_pitch);
+		void Keep_Pantile(float angleKeep, IMU frameOfReference);
 		bool aim = false;
-		void Keep_Pantile(float angleKeep, PANTILE::TYPE type, IMU frameOfReference);
 		void Update();
 	};
 
@@ -58,7 +61,6 @@ public:
 	SHOOTER shooter;
 	
 	static int16_t Setrange(const int16_t original, const int16_t range);
-	void Control_Pantile(int32_t ch_yaw, int32_t ch_pitch);
 	float GetDelta(float delta);
 	void Init(std::vector<Motor*> motor);
 	void init_dm();

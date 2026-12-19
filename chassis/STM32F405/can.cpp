@@ -3,16 +3,6 @@
 #include "label.h"
 #include "string.h"
 
-/* ---- 达妙电机 Master ID 分配 ----------------------------------------
- * 底盘板：1 台电机，Master ID = 1
- * 云台板：YAW / PITCH 两台共用 Master ID = 2，靠反馈帧 D[0] 低 4 位区分
- * 注意：电机 ID 必须唯一（决定控制帧 0x100+ID），Master ID 允许重复
- */
-#define DM_MASTER_CHASSIS   1U
-#define DM_MASTER_GIMBAL    2U
-#define DM_GIMBAL_ID_MIN    2U
-#define DM_GIMBAL_ID_MAX    3U
-
 /*
 * @brief		CAN 外设初始化
 * @param		CAN 外设寄存器基址（CAN1 / CAN2）
@@ -170,22 +160,7 @@ void HAL_CAN_RxCpltCallback(CAN_HandleTypeDef* hcan)
 
 		if (bus != nullptr)
 		{
-			/* 兼容 Master ID=1（代码约定）和 Master ID=0（达妙出厂默认） */
-			if (id == DM_MASTER_CHASSIS || id == 0U)
-			{
-				/* 底盘电机（ID 1）-> 第 0 行 */
-				memcpy(bus->jointidata[0], d, sizeof(uint8_t) * 8);
-			}
-			else if (id == DM_MASTER_GIMBAL)
-			{
-				/* 云台 YAW(2)/PITCH(3) 共用 Master ID，按 D[0] 低 4 位分槽 */
-				const uint8_t mid = d[0] & 0x0FU;
-				if (mid >= DM_GIMBAL_ID_MIN && mid <= DM_GIMBAL_ID_MAX)
-				{
-					memcpy(bus->jointidata[mid - 1U], d, sizeof(uint8_t) * 8);
-				}
-			}
-			else if (id >= 0x201U && id <= 0x20CU)
+			if (id >= 0x201U && id <= 0x20CU)
 			{
 				memcpy(bus->data[id - 0x201U], d, sizeof(uint8_t) * 8);
 			}
