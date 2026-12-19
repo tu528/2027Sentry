@@ -3,6 +3,15 @@
 #include "judgement.h"
 #include "HTmotor.h"
 #include "board.h"
+#include "label.h"
+
+static bool overspeed(const Motor* motor)
+{
+	// 反馈转速超过电机上限 20% 判为超速
+	const int32_t speed = motor->curspeed < 0 ? -motor->curspeed : motor->curspeed;
+	return speed > motor->maxspeed + motor->maxspeed / 5;
+}
+
 
 #define MAX_SPEED 3000.0f
 #define max_yaw 1000.0f//四个限位
@@ -18,20 +27,23 @@ float clamp_speed(float target)
 
 void CONTROL::Init(std::vector<Motor*> motor)
 {
-	int num1{}, num2{}, num3{}, num4{};
-	for (int i = 0; i < motor.size(); i++)
+	int num2{}, num3{}, num4{};
+	for (int i = 0; i < static_cast<int>(motor.size()); i++)
 	{
 		switch (motor[i]->function)
 		{
 		case(function_type::pantile):
-			pantile_motor[num2++] = motor[i];
+			if (num2 < PANTILE_MOTOR_NUM)
+				pantile_motor[num2++] = motor[i];
 			break;
 		case(function_type::shooter):
-			shooter_motor[num3++] = motor[i];
+			if (num3 < SHOOTER_MOTOR_NUM)
+				shooter_motor[num3++] = motor[i];
 			break;
 		case(function_type::supply):
-
-			supply_motor[num4++] = motor[i];
+			if (num4 < SUPPLY_MOTOR_NUM)
+				supply_motor[num4++] = motor[i];
+			break;
 		default:
 			break;
 		}
@@ -178,7 +190,206 @@ void CONTROL::PANTILE::Update()
 
 void CONTROL::SHOOTER::Update()
 {
-	
+	Motor* friction[2] = { ctrl.shooter_motor[0], ctrl.shooter_motor[1] };
+	Motor* feeder = ctrl.supply_motor[0];
+	if (!friction[0] || !friction[1] || !feeder)
+		return;
+
+	const TickType_t now = xTaskGetTickCount();
+	const bool request = (ctrl.mode == CONTROL::FIRE) ||
+		(auto_shoot && ctrl.mode != CONTROL::RESET);
+
+	int32_t target = shoot_speed;
+	if (target > friction[0]->maxspeed) target = friction[0]->maxspeed;
+	if (target > friction[1]->maxspeed) target = friction[1]->maxspeed;
+	if (target < 0) target = 0;
+	const bool run = request && target > 0;
+
+	// 过温 70℃ 或超速立即故障
+	if ((state == SPINUP || state == FEEDING || state == REVERSE) &&
+		(friction[0]->temperature > 70 ||
+		 friction[1]->temperature > 70 ||
+		 feeder->temperature > 70 ||
+		 overspeed(friction[0]) || overspeed(friction[1]) || overspeed(feeder)))
+		state = FAULT;
+
+	switch (state)
+	{
+	case IDLE:
+		for (Motor* wheel : friction)
+		{
+			wheel->enabled = false;
+			wheel->setspeed = 0;
+		}
+		feeder->enabled = false;
+		feeder->setspeed = 0;
+		feeder->setangle = static_cast<float>(feeder->sum_angle);
+		if (run)
+		{
+			for (Motor* wheel : friction)
+			{
+				wheel->pid[speed].Clear();
+				wheel->enabled = true;
+			}
+			retry = 0;
+			timer = now;
+			state = SPINUP;
+		}
+		break;
+
+	case SPINUP:
+	{
+		int32_t rpm = friction[0]->setspeed + 100; // 每 5ms 升 100rpm
+		if (rpm > target) rpm = target;
+		friction[0]->setspeed = friction[1]->setspeed = rpm;
+		friction[0]->enabled = friction[1]->enabled = true;
+		feeder->enabled = false;
+
+		if (!run)
+		{
+			timer = now;
+			state = STOP_FRICTION;
+			break;
+		}
+
+		if (rpm < target)
+		{
+			timer = now;
+			break;
+		}
+		if (now - timer < pdMS_TO_TICKS(500)) // 到目标后稳定 500ms
+			break;
+
+		// 稳定时间到后仍达不到目标转速，按堵转处理
+		const bool in_tolerance =
+			fabsf(static_cast<float>(friction[0]->curspeed) - target) <= 80.0f && // 目标转速 ±80rpm
+			fabsf(static_cast<float>(friction[1]->curspeed) - target) <= 80.0f;
+		if (!in_tolerance)
+		{
+			state = FAULT;
+			break;
+		}
+
+		// 摩擦轮稳定后才启动拨弹轮，并从当前位置拨出第一发
+		feeder->pid[position].Clear();
+		feeder->pid[speed].Clear();
+		feeder->enabled = true;
+		feeder->setangle = static_cast<float>(feeder->sum_angle) + FEEDER_STEP_COUNTS; // 每发前进一个弹位（计数由 label.h 的机械参数换算）
+		retry = 0;
+		timer = now;
+		state = FEEDING;
+		break;
+	}
+
+	case FEEDING:
+		friction[0]->setspeed = friction[1]->setspeed = target;
+		friction[0]->enabled = friction[1]->enabled = true;
+		feeder->enabled = true;
+		if (!run)
+		{
+			feeder->enabled = false;
+			timer = now;
+			state = STOP_FEEDER;
+			break;
+		}
+		if (fabsf(feeder->setangle - static_cast<float>(feeder->sum_angle)) <= 400.0f) // 到位容差 400 计数
+		{
+			retry = 0;
+			feeder->setangle += FEEDER_STEP_COUNTS; // 前进一个弹位
+			timer = now;
+		}
+		else if (now - timer >= pdMS_TO_TICKS(1000) && // 1s 未到位
+			fabsf(static_cast<float>(feeder->curspeed)) < 30.0f) // 转速接近 0
+		{
+			if (retry >= 3) // 最多回退重试 3 次
+			{
+				state = FAULT;
+				break;
+			}
+			++retry;
+			// 堵弹后先回退半个弹位释放弹丸，再重新前进
+			feeder->setangle = static_cast<float>(feeder->sum_angle) - FEEDER_BACK_COUNTS; // 堵转回退（角度见 label.h 的 feeder_back_deg）
+			timer = now;
+			state = REVERSE;
+		}
+		break;
+
+	case REVERSE:
+		friction[0]->setspeed = friction[1]->setspeed = target;
+		friction[0]->enabled = friction[1]->enabled = true;
+		feeder->enabled = true;
+		if (!run)
+		{
+			feeder->enabled = false;
+			timer = now;
+			state = STOP_FEEDER;
+		}
+		else if (fabsf(feeder->setangle - static_cast<float>(feeder->sum_angle)) <= 400.0f) // 回退到位
+		{
+			// 回退到位，重新尝试拨弹
+			feeder->setangle = static_cast<float>(feeder->sum_angle) + FEEDER_STEP_COUNTS; // 再前进一个弹位
+			timer = now;
+			state = FEEDING;
+		}
+		else if (now - timer >= pdMS_TO_TICKS(1000) && // 回退也超时
+			fabsf(static_cast<float>(feeder->curspeed)) < 30.0f) // 转速接近 0
+		{
+			state = FAULT;
+		}
+		break;
+
+	case STOP_FEEDER:
+		friction[0]->setspeed = friction[1]->setspeed = target;
+		friction[0]->enabled = friction[1]->enabled = true;
+		feeder->enabled = false;
+		if (run)
+		{
+			timer = now;
+			state = SPINUP;
+		}
+		else if (now - timer >= pdMS_TO_TICKS(200)) // 拨弹停 200ms 后再关摩擦轮
+		{
+			timer = now;
+			state = STOP_FRICTION;
+		}
+		break;
+
+	case STOP_FRICTION:
+	{
+		feeder->enabled = false;
+		int32_t rpm = friction[0]->setspeed - 200; // 每 5ms 降 200rpm
+		if (rpm < 0) rpm = 0;
+		friction[0]->setspeed = friction[1]->setspeed = rpm;
+		friction[0]->enabled = friction[1]->enabled = true;
+		if (run)
+		{
+			timer = now;
+			state = SPINUP;
+		}
+		else if (rpm == 0)
+		{
+			friction[0]->enabled = friction[1]->enabled = false;
+			state = IDLE;
+		}
+		break;
+	}
+
+	case FAULT:
+		if (!run)
+			state = IDLE;
+		break;
+	}
+
+	if (state == FAULT)
+	{
+		for (Motor* wheel : friction)
+		{
+			wheel->enabled = false;
+			wheel->setspeed = 0;
+		}
+		feeder->enabled = false;
+		feeder->setspeed = 0;
+	}
 }
 
 float CONTROL::CHASSIS::Ramp(float setval, float curval, uint32_t RampSlope)

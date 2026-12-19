@@ -28,7 +28,7 @@ DMMOTOR& DMMOTOR::State_Decode(CAN hcan, uint8_t idata[][8])//接收反馈数据
 	tmp_value = (idata[id][3] << 4) | (idata[id][4] >> 4);//转速
 	curSpeed = uint_to_float(tmp_value, V_MIN, V_MAX, 12);//转浮点型
 	tmp_value = (((idata[id][4] & 0x0F) << 8) | idata[id][5]);//扭矩
-	torque = uint_to_float(tmp_value, C_MIN, C_MAX, 12);
+	torque = uint_to_float(tmp_value, T_MIN, T_MAX, 12);
 	T_MOS = idata[id][6];//驱动MOS温度
 	T_Rotor = idata[id][7];// 电机内部线圈温度
 	return *this;

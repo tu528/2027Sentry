@@ -23,6 +23,20 @@
 #define degreeToMechanical(a) ((a)*8192.f/360.f)
 #define mechanicalToDegree(a) ((a)*360.f/8192.f)
 
+// ===== 拨弹轮机械参数 =====
+struct CONFIG
+{
+	int8_t feeder_direction = 1;       // 拨弹方向，反向时改为 -1
+	int8_t feeder_slots = 9;           // 拨弹轮槽数
+	float feeder_back_deg = 20.0f;     // 堵转回退角度（输出轴）
+	float feeder_gear_ratio = 16.0f;   // M2006 减速比
+};
+
+constexpr CONFIG config{};
+// 编码器反馈的是电机转子角度（8192/圈）；输出轴转 1 圈 = 转子转 feeder_gear_ratio 圈
+constexpr float FEEDER_STEP_DEGREES = 360.0f / config.feeder_slots;
+constexpr float FEEDER_STEP_COUNTS = config.feeder_direction * FEEDER_STEP_DEGREES * 8192.0f / 360.0f * config.feeder_gear_ratio;
+constexpr float FEEDER_BACK_COUNTS = config.feeder_direction * config.feeder_back_deg * 8192.0f / 360.0f * config.feeder_gear_ratio;
 #ifndef PI
 #define PI 3.1415926
 #endif // !PI

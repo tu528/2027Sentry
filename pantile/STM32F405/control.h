@@ -43,6 +43,7 @@ public:
 
 	struct SHOOTER
 	{
+		enum STATE { IDLE, SPINUP, FEEDING, REVERSE, STOP_FEEDER, STOP_FRICTION, FAULT };
 
 		float now_bullet_speed = 0.f;
 
@@ -52,6 +53,12 @@ public:
 		bool fullheat_shoot = false;
 		bool heat_ulimit = false;
 		int16_t shoot_speed = 6000;
+
+		// 触发来源：CONTROL::FIRE 或 auto_shoot
+		// IDLE -> SPINUP -> FEEDING -> STOP_FEEDER -> STOP_FRICTION -> IDLE
+		STATE state = IDLE;
+		TickType_t timer = 0;
+		uint8_t retry = 0; // 拨弹堵转后的回退重试次数
 		void Update();
 	};
 

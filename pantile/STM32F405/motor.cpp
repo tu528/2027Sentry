@@ -78,7 +78,8 @@ void Motor::Ontimer(uint8_t idata[][8], uint8_t* odata)//idate: receive;odate: t
 	//Get currrent speed
 
 	motor_status = 0;
-	if (temperature > 70) {
+	const bool over_temperature = temperature > 70;
+	if (over_temperature) {
 		setspeed = 0;
 	}
 
@@ -95,45 +96,65 @@ void Motor::Ontimer(uint8_t idata[][8], uint8_t* odata)//idate: receive;odate: t
 		trainsmit_or_receive_ID -= 4;
 	}*/
 	//----------------------------------------------------------------
-	//20220121--hz
-	if (mode == ACE)
-	{
-
-		if (spinning)
-		{
-
-		}
-		else {
-			if (need_curcircle > 0)
-			{
-				
-
-			}
-			else if (need_curcircle <= 0)
-			{
-
-			}
-		}
-		if (setspeed == 0 && curspeed == 0)
-		{
-			motor_status = 1;
-			motor_angle_status = angle[0];
-		}
-		if (motor_status == 1 && fabs(motor_angle_status - angle[0]) < 50)
-		{
-			current = 0;
-		}
-	}
-	else if (mode == POS)
-	{
-
-	}
-	else if (mode == SPD)
-	{
-		current = pid[speed].Position(setspeed - curspeed, 10000.f);
-		setcurrent = current;
-	}
 	recorded_the_Laps();
+
+	if (!over_temperature && enabled)
+	{
+		//20220121--hz
+		if (mode == ACE)
+		{
+			if (spinning)
+			{
+			}
+			else {
+				if (need_curcircle > 0)
+				{
+				}
+				else if (need_curcircle <= 0)
+				{
+				}
+			}
+			if (setspeed == 0 && curspeed == 0)
+			{
+				motor_status = 1;
+				motor_angle_status = angle[0];
+			}
+			if (motor_status == 1 && fabs(motor_angle_status - angle[0]) < 50)
+			{
+				current = 0;
+			}
+		}
+		else if (mode == POS)
+		{
+		}
+		else if (mode == POS_MULTI)
+		{
+			// 多圈绝对位置闭环：位置环输出目标转速，速度环输出电流
+			const float position_error = setangle - static_cast<float>(sum_angle);
+			const float position_speed = pid[position].Position(position_error, 10000.f);
+			const float limit = static_cast<float>(maxspeed);
+			setspeed = static_cast<int32_t>(fmaxf(-limit, fminf(limit, position_speed)));
+			current = pid[speed].Position(static_cast<float>(setspeed - curspeed), 10000.f);
+			setcurrent = current;
+		}
+		else if (mode == SPD)
+		{
+			// 转速给定限幅
+			setspeed = setrange(setspeed, maxspeed);
+			current = pid[speed].Position(static_cast<float>(setspeed - curspeed), 10000.f);
+			setcurrent = current;
+		}
+	}
+	else
+	{
+		current = 0;
+	}
+
+	// 超转速保护：反馈转速超过电机上限 20% 时切断输出
+	const int32_t abs_speed = curspeed < 0 ? -curspeed : curspeed;
+	if (abs_speed > static_cast<int32_t>(maxspeed) + maxspeed / 5)
+		current = 0;
+
 	GetDistanceFromMechanicalAngle();
 	angle[pre] = angle[now];
 	current = setrange(current, maxcurrent);
@@ -170,7 +191,7 @@ void Motor::getmax(const type_t type)
 	{
 	case M3508:
 		maxcurrent = 16384;
-		maxspeed = 3800;
+		maxspeed = 7000; // 摩擦轮转速上限，按实际机构修改
 		break;
 	case M3510:
 		maxcurrent = 13000;

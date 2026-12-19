@@ -13,10 +13,9 @@ constexpr auto MAXSPEED = 5000;
 
 enum { ID1 = 0x205, ID2, ID3, ID4, ID5, ID6, ID7, ID8 };
 enum { pre = 0, now };
-enum { YAW_D = 0, PITCH_U, PITCH_D };
 enum pid_mode { speed = 0, position, speed2 };
 enum motor_type { M3508, M3510, M2310, EC60, M6623, M6020, M2006 };
-enum motor_mode { SPD, POS, ACE };
+enum motor_mode { SPD, POS, ACE, POS_MULTI };
 enum function_type { chassis, pantile, shooter, supply };
 typedef enum { UNINIT, UNCONNECTED, DISCONNECTED, FINE }motor_status_t;
 #define SQRTF(x) ((x)>0?sqrtf(x):-sqrtf(-x))
@@ -52,13 +51,14 @@ public:
 	int32_t current{}, curspeed{}, setcurrent{},setspeed{}, torque_current, motor_status, motor_angle_status, sum_angle{};//这个current用于输出电流或者电压
 	int16_t adjspeed{};
 	int16_t maxspeed{}, maxcurrent{};
+	bool enabled = false; // 上电默认关闭输出，由控制器显式使能
 	Kalman currentKalman{ 1.f,40.f };
 	int temperature;
 	int32_t stopAngle;
 	int32_t mode{};
 	int round_count;
 	bool pd = 0, spinning = 0;//pd:单次拨弹 spinning:一秒八发
-	PID pid[2];
+	PID pid[3];
 	float Torque_constant_2006 = (0.18*10)/10000;
 	float setangle{}, angle[2]{},distance{}, initial_x{}, rota_angle{}, reset_rota_angle{}, delta_angle{};
 	float Torque_left;

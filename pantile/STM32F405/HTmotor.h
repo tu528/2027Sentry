@@ -30,7 +30,7 @@
 
 #define KT 1.4f
 enum { DM_ID1 = 0x01, DM_ID2, DM_ID3, DM_ID4, DM_ID5 };
-enum  POSITION { YAW , PITCH_U , PITCH_D };
+enum  POSITION { YAW_D = 0 , PITCH_U , PITCH_D };
 enum  FUCTION_MODE { MIT = 0x000, SPEED = 0x200, P_S = 0x100 };
 typedef enum {
 	CAN_PACKET_SET_DUTY = 0, //占空比模式

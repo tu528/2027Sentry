@@ -16,6 +16,14 @@ public:
 		, m_Ti(Ti)
 		, m_Td(Td), m_alpha(alpha) {}
 
+	void Clear()
+	{
+		m_error[LLAST] = 0.f;
+		m_error[LAST] = 0.f;
+		m_error[NOW] = 0.f;
+		m_lderivative = 0.f;
+	}
+
 	void Adjust(float Kp, float Ti, float Td, float alpha)
 	{
 		m_Kp = Kp;
