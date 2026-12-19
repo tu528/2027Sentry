@@ -7,9 +7,6 @@
 #include "can.h"
 #include "pid.h"
 
-constexpr auto MAXHIGH = 0.35;//轮腿最高伸展高度，待测
-constexpr auto MINHIGH = 0.133;
-constexpr auto MAXROLL = 15;//轮腿ROLL范围限制
 #define INIT_ANGLE_F 3.979350f//3.595378198//180+26 3.665191429
 //#define INIT_ANGLE_B -0.802851442f//-0.48869218//-22° -0.3839724;-0.523598775598//-30°//1.25423324
 #define INIT_ANGLE_B -0.884955f
@@ -25,10 +22,8 @@ constexpr auto MAXROLL = 15;//轮腿ROLL范围限制
 #define KP_MAX 500.0f
 #define KD_MIN 0.0f     // N-m/rad/s
 #define KD_MAX 5.0f
-#define C_MAX 40.f
-#define C_MIN -40.f
-#define T_MIN -18.0f    //力矩
-#define T_MAX 18.0f
+#define T_MIN -12.5f    //力矩
+#define T_MAX 12.5f
 #define LIMIT_MIN_MAX(x,min,max) (x) = (((x)<=(min))?(min):(((x)>=(max))?(max):(x)))
 
 
@@ -61,6 +56,7 @@ public:
 	float posStd{};
 	float current, setCurrent;
 	float torque, setTorque;
+	float T_MOS, T_Rotor; // 驱动MOS和电机内部线圈温度
 	float Kp = 10.f;
 	float Kd = 0.6f;
 

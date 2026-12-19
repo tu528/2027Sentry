@@ -4,9 +4,6 @@
 #include "HTmotor.h"
 #include "board.h"
 
-#define YAW_D 0
-#define PITCH_U 1
-#define PITCH_D 2
 #define MAX_SPEED 3000.0f
 #define max_yaw 1000.0f//四个限位
 #define min_yaw -1000.0f

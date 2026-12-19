@@ -27,7 +27,6 @@ public:
 
 	struct PANTILE
 	{
-		enum TYPE { YAW_U, YAW_D, PITCH };
 		enum PID_MODE { POS = 0, SPEED = 1 };
 		float mark_pitch{}, mark_yaw_U{}, mark_yaw_D{};
 		float keep_angle{};

@@ -27,9 +27,10 @@ DMMOTOR& DMMOTOR::State_Decode(CAN hcan, uint8_t idata[][8])//接收反馈数据
 	pos = uint_to_float(tmp_value, P_MIN, P_MAX, 16);//浮点型
 	tmp_value = (idata[id][3] << 4) | (idata[id][4] >> 4);//转速
 	curSpeed = uint_to_float(tmp_value, V_MIN, V_MAX, 12);//转浮点型
-	tmp_value = (idata[id][5]) | ((idata[id][4] & 0x0f) << 8);
-	current = uint_to_float(tmp_value, C_MIN, C_MAX, 12);
-	torque = current * KT;//（力矩=电流*转矩常数，本产品转矩常数为 1.4Nm/A）
+	tmp_value = (((idata[id][4] & 0x0F) << 8) | idata[id][5]);//扭矩
+	torque = uint_to_float(tmp_value, C_MIN, C_MAX, 12);
+	T_MOS = idata[id][6];//驱动MOS温度
+	T_Rotor = idata[id][7];// 电机内部线圈温度
 	return *this;
 }
 
@@ -81,11 +82,11 @@ void  DMMOTOR::CanComm_ControlCmd(CAN hcan, uint8_t cmd, uint32_t id)//使能帧
 	switch (cmd)
 	{
 	case CMD_MOTOR_MODE:
-		buf[7] = 0xFC;//进入电机
+		buf[7] = 0xFC;//使能电机
 		break;
 
 	case CMD_RESET_MODE:
-		buf[7] = 0xFD;//退出电机
+		buf[7] = 0xFD;//失能电机
 		break;
 
 	case CMD_ZERO_POSITION:
