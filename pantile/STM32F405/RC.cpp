@@ -50,7 +50,7 @@ void RC::RC_CheckState() {
 	switch (RC_STATE(rc.s[0], rc.s[1]))
 	{
 	case RC_STATE(UP, UP):
-		ctrl.mode = CONTROL::TEST;
+		ctrl.mode = CONTROL::UNFOLD;
 		break;
 
 	case RC_STATE(UP, MID):
@@ -75,6 +75,10 @@ void RC::RC_CheckState() {
 
 	case RC_STATE(DOWN, MID):
 		ctrl.mode = CONTROL::FIRE;
+		break;
+
+	case RC_STATE(DOWN, DOWN):
+		ctrl.mode = CONTROL::FOLD;
 		break;
 
 	default:
@@ -105,13 +109,14 @@ void RC::RC_Control()
 	case CONTROL::FOLLOW:
 		ctrl.chassis.speed_x = physicalSpeed(rc.ch[1], CHASSIS_MAX_LINEAR_MPS);
 		ctrl.chassis.speed_y = physicalSpeed(-rc.ch[0], CHASSIS_MAX_LINEAR_MPS);
+		ctrl.pantile.Control_Pantile(rc.ch[2], rc.ch[3]);
 		break;
 
 	case CONTROL::FOLLOWSPIN:
 		ctrl.chassis.speed_z = physicalSpeed(rc.ch[2], CHASSIS_MAX_YAW_RADPS);
 		ctrl.chassis.speed_x = physicalSpeed(rc.ch[1], CHASSIS_MAX_LINEAR_MPS);
 		ctrl.chassis.speed_y = physicalSpeed(-rc.ch[0], CHASSIS_MAX_LINEAR_MPS);
-		ctrl.pantile.Control_Pantile(rc.ch[3], 0);
+		ctrl.pantile.Control_Pantile(rc.ch[3] * para.yaw_speed / -660.f, 0);
 		break;
 
 	case CONTROL::RESET:

@@ -27,8 +27,8 @@ constexpr auto MAXROLL = 15;//轮腿ROLL范围限制
 #define KD_MAX 5.0f
 #define C_MAX 40.f
 #define C_MIN -40.f
-#define T_MIN -18.0f    //力矩
-#define T_MAX 18.0f
+#define T_MIN -40.0f    //力矩
+#define T_MAX 40.0f
 #define LIMIT_MIN_MAX(x,min,max) (x) = (((x)<=(min))?(min):(((x)>=(max))?(max):(x)))
 
 
@@ -61,8 +61,8 @@ public:
 	float posStd{};
 	float current, setCurrent;
 	float torque, setTorque;
-	float Kp = 10.f;
-	float Kd = 0.6f;
+	float Kp = 0.f;
+	float Kd = 0.f;
 
 	float uint_to_float(int x_int, float x_min, float x_max, int bits);//计算用函数
 	int float_to_uint(float x, float x_min, float x_max, int bits);

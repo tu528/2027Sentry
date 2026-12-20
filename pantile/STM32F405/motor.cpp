@@ -126,7 +126,9 @@ void Motor::Ontimer(uint8_t idata[][8], uint8_t* odata)//idate: receive;odate: t
 	}
 	else if (mode == POS)
 	{
-
+		setspeed = pid[position].Position(getdeltaa((int16_t)(setangle - angle[0])), 10000.f);//×î¶ÌÂ·¾¶
+		current = pid[speed].Position(setspeed - curspeed, 10000.f);
+		setcurrent = current;
 	}
 	else if (mode == SPD)
 	{

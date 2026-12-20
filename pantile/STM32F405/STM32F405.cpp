@@ -32,7 +32,7 @@ Motor can1_motor[CAN1_MOTOR_NUM] = {
     Motor(M2006,ACE,shooter, ID1, PID(10.f, 0.0f, 1.5f,0.f)),
 	Motor(M3508,SPD,shooter, ID2, PID(10.f, 0.0f, 1.5f,0.f)),
 	Motor(M3508,SPD,shooter, ID3, PID(10.f, 0.0f, 1.5f,0.f)),
-	Motor(M6020,POS,pantile, ID4, PID(10.f, 0.0f, 1.5f,0.f),PID(10.f, 0.0f, 1.5f,0.f))
+	Motor(M6020,POS,pantile, ID8, PID(10.f, 0.0f, 1.5f,0.f),PID(10.f, 0.0f, 1.5f,0.f))
 };
 
 DMMOTOR DMmotor[3] = {

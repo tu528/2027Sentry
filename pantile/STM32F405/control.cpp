@@ -10,8 +10,8 @@
 #define MAX_SPEED 3000.0f
 #define max_yaw 1000.0f//四个限位
 #define min_yaw -1000.0f
-#define max_pitch 0.35f
-#define min_pitch -0.324f
+#define max_pitch 0.5f
+#define min_pitch -0.4f
 float clamp_speed(float target)
 {
 	if (target > MAX_SPEED) return MAX_SPEED;
@@ -41,6 +41,8 @@ void CONTROL::Init(std::vector<Motor*> motor)
 	}
 	DMmotor[YAW_D].targetPos = para.initial_yaw_D;
 	DMmotor[PITCH_U].setPos = para.initial_pitch_U;
+	DMmotor[PITCH_U].setSpeed = 1.0f;
+	DMmotor[PITCH_D].setSpeed = 1.0f;
 	DMmotor[PITCH_D].setPos = para.initial_pitch_D;
 	can1_motor[3].setangle = para.initial_yaw_U;
 	pantile.mark_pitch = para.initial_pitch_U;
@@ -51,24 +53,12 @@ void CONTROL::Init(std::vector<Motor*> motor)
 
 void CONTROL::PANTILE::Control_Pantile(int32_t ch_yaw, int32_t ch_pitch)
 {
-	if (ctrl.mode == FOLLOWSPIN)
-	{
-		constexpr float yawMaxDegPerUpdate = 60.f * 0.005f;
-		if (ch_yaw <= -30 || ch_yaw >= 30)
-		{
-			const int32_t boundedYaw = std::max<int32_t>(-660, std::min<int32_t>(660, ch_yaw));
-			const float yawDelta = boundedYaw * yawMaxDegPerUpdate / 660.f;
-			keep_angle = remainderf(keep_angle + yawDelta, 360.f);
-		}
-	}
-	else
-	{
-		const float adjangle = sensitivity * 3.0f;
-		mark_yaw_D -= (adjangle * ch_yaw) / (2.0f * PI / 8192.0f);
-	}
-
-	constexpr float pitchAdjangle = 0.003f;
-	mark_pitch += pitchAdjangle * ch_pitch;
+	ch_pitch *= (-1.f);
+	ch_yaw *= (1.f);//方向相反修改这里正负
+	const float yaw_adjangle = 0.00002f;
+	const float pitch_adjangle = 0.00002f; // 每周期 pitch 增量，按手感调大调小
+	ctrl.pantile.mark_yaw_D -= (float)(yaw_adjangle * ch_yaw);
+	ctrl.pantile.mark_pitch -= (float)(pitch_adjangle * ch_pitch);
 }
 
 void CONTROL::PANTILE::Keep_Pantile(float angleKeep, IMU frameOfReference)
@@ -123,20 +113,18 @@ void CONTROL::PANTILE::Update()
 
 	if (ctrl.mode == RESET)
 	{
-		DMmotor[PITCH_U].setPos = para.stretch_pitch_U;
-		DMmotor[PITCH_D].setPos = para.stretch_pitch_D;
+		/*DMmotor[PITCH_U].setPos = para.stretch_pitch_U;
+		DMmotor[PITCH_D].setPos = para.stretch_pitch_D;*/
 		DMmotor[YAW_D].targetPos = DMmotor[YAW_D].GetPosition();
 	}
 	else if (ctrl.mode == FOLD)
 	{
 		DMmotor[PITCH_U].setPos = para.stretch_pitch_U;
 		DMmotor[PITCH_D].setSpeed = 0.6f;
-		DMmotor[YAW_D].setPos = para.initial_yaw_D;
 		if (sqrtf(DMmotor[PITCH_U].pos - para.stretch_pitch_U) < 0.1)
 		{
-			DMmotor[YAW_D].setPos = para.initial_pitch_D;
+			DMmotor[PITCH_D].setPos = para.initial_pitch_D;
 			DMmotor[PITCH_U].setPos = para.initial_pitch_U;
-			DMmotor[YAW_D].setSpeed = 0.6f;
 		}
 		DMmotor[YAW_D].targetPos = DMmotor[YAW_D].GetPosition();
 	}
@@ -148,11 +136,7 @@ void CONTROL::PANTILE::Update()
 	}
 	else if (ctrl.mode == FOLLOW)
 	{
-		if (sqrtf(DMmotor[PITCH_D].pos - para.stretch_pitch_D) < 0.1)
-		{
-			DMmotor[PITCH_U].setPos = mark_pitch;
-		}
-		Keep_Pantile(keep_angle, imu_pantile);
+		DMmotor[PITCH_U].setPos = mark_pitch;
 		DMmotor[YAW_D].targetPos = mark_yaw_D;
 	}
 	else if (ctrl.mode == FOLLOWSPIN)
@@ -163,9 +147,7 @@ void CONTROL::PANTILE::Update()
 		}
 		if (board.IsOnline() && board.State.rsv == BOARD_STATE_PHYSICAL_SPEED)
 			DMmotor[YAW_D].tiffSpeed = -BoardDecodeSpeed(board.State.wz);
-
-		const float yawError = remainderf(keep_angle - imu_pantile.GetAngleYaw(), 360.f) * (PI / 180.f);
-		mark_yaw_D = ctrl.GetDelta(DMmotor[YAW_D].GetPosition() + yawError);
+		/*Keep_Pantile(keep_angle, imu_pantile);*/
 		DMmotor[YAW_D].targetPos = mark_yaw_D;
 
 
@@ -203,14 +185,14 @@ float CONTROL::CHASSIS::Ramp(float setval, float curval, uint32_t RampSlope)
 
 float CONTROL::GetDelta(float delta)
 {
-	if (delta <= -180.f)
+	if (delta <= -PI)
 	{
-		delta += 360.f;
+		delta += 2 * PI;
 	}
 
-	if (delta > 180.f)
+	if (delta > PI)
 	{
-		delta -= 360.f;
+		delta -= 2 * PI;
 	}
 	return delta;
 }
