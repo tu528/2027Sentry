@@ -2,7 +2,7 @@
 #include "stm32f4xx_hal.h"
 #include <algorithm>
 
-enum { INTEGRATE = 0, LLAST = 0, LAST = 1, NOW = 2 };
+enum { INTEGRATE = 0, LLAST = 0, LAST = 1, NOW = 2 }; // 积分累加值，上上次误差，上次误差，本次误差
 #define FILTER 2
 class PID
 {

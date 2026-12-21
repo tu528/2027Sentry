@@ -57,8 +57,8 @@ public:
 	float current, setCurrent;
 	float torque, setTorque;
 	float T_MOS, T_Rotor; // 驱动MOS和电机内部线圈温度
-	float Kp = 10.f;
-	float Kd = 0.6f;
+	float Kp = 0.f;
+	float Kd = 0.f;
 
 	float uint_to_float(int x_int, float x_min, float x_max, int bits);//计算用函数
 	int float_to_uint(float x, float x_min, float x_max, int bits);

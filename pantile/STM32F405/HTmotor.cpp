@@ -44,7 +44,7 @@ void DMMOTOR::DMmotor_transmit(uint32_t id)
 
 void DMMOTOR::DMmotorinit()
 {
-	CanComm_ControlCmd(can2, CMD_MOTOR_MODE, ID);
+	CanComm_ControlCmd(can2, CMD_MOTOR_MODE, ID + static_cast<uint32_t>(function));
 	delay.delay_ms(1);
 }
 

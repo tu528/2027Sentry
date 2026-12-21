@@ -33,7 +33,7 @@ public:
 		float pos_error{};
 		float speed_error{};
 		PID pantile_PID = {0.04f,0.f,0.f};
-		PID yaw_PID[2] = { { 10.f, 0.f, 1.5f },{ 10.f, 0.f ,1.5f } };
+		PID yaw_PID[2] = { { 10.f, 0.f, 0.1f },{ 1.f, 0.f ,0.1f } };
 		const float sensitivity = 2.5f;
 		void Control_Pantile(int32_t ch_yaw, int32_t ch_pitch);
 		void Keep_Pantile(float angleKeep, IMU frameOfReference);

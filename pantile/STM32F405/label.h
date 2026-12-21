@@ -50,7 +50,6 @@ public:
 		orgin_pitch{}, initial_pitch_U{}, initial_yaw_U{}, initial_yaw_D{}, initial_pitch_D, stretch_pitch_U, stretch_pitch_D;
 	int32_t ace_speed{}, max_speed{}, rota_speed{};
 	int32_t pitch_speed{}, yaw_speed{};
-
 	void Init();
 
 
@@ -66,7 +65,7 @@ extern TaskHandle_t StartTask_Handler;
 //ÈÎÎñº¯Êý
 
 #define LED_TASK_PRIO		1
-#define LED_STK_SIZE 		128  
+#define LED_STK_SIZE 		256  
 extern TaskHandle_t LedTask_Handler;
 
 #define DECODE_TASK_PRIO		3
