@@ -43,7 +43,7 @@ public:
 
 	struct SHOOTER
 	{
-		enum STATE { IDLE, SPINUP, FEEDING, REVERSE, STOP_FEEDER, STOP_FRICTION, FAULT };
+		enum STATE { IDLE, SPINUP, FEEDING, STOP_FEEDER, STOP_FRICTION, FAULT };
 
 		float now_bullet_speed = 0.f;
 
@@ -56,9 +56,9 @@ public:
 
 		// 触发来源：CONTROL::FIRE 或 auto_shoot
 		// IDLE -> SPINUP -> FEEDING -> STOP_FEEDER -> STOP_FRICTION -> IDLE
+		// 拨弹步进、堵转回退和重试由 Motor 的 ACE 状态机处理
 		STATE state = IDLE;
 		TickType_t timer = 0;
-		uint8_t retry = 0; // 拨弹堵转后的回退重试次数
 		void Update();
 	};
 

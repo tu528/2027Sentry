@@ -15,7 +15,7 @@ enum { ID1 = 0x205, ID2, ID3, ID4, ID5, ID6, ID7, ID8 };
 enum { pre = 0, now };
 enum pid_mode { speed = 0, position, speed2 };
 enum motor_type { M3508, M3510, M2310, EC60, M6623, M6020, M2006 };
-enum motor_mode { SPD, POS, ACE, POS_MULTI };
+enum motor_mode { SPD, POS, ACE };
 enum function_type { chassis, pantile, shooter, supply };
 typedef enum { UNINIT, UNCONNECTED, DISCONNECTED, FINE }motor_status_t;
 #define SQRTF(x) ((x)>0?sqrtf(x):-sqrtf(-x))
@@ -52,6 +52,11 @@ public:
 	int16_t adjspeed{};
 	int16_t maxspeed{}, maxcurrent{};
 	bool enabled = false; // 上电默认关闭输出，由控制器显式使能
+	enum ACE_STATE : uint8_t { ACE_IDLE, ACE_FORWARD, ACE_REVERSE, ACE_COOLDOWN, ACE_FAULT };
+	ACE_STATE ace_state = ACE_IDLE;
+	TickType_t ace_timer = 0;      // ACE 状态计时
+	TickType_t ace_jam_timer = 0;  // 堵转条件持续时间计时
+	uint8_t ace_retry = 0;         // 堵转回退重试次数
 	Kalman currentKalman{ 1.f,40.f };
 	int temperature;
 	int32_t stopAngle;

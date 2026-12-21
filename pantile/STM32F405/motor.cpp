@@ -100,44 +100,115 @@ void Motor::Ontimer(uint8_t idata[][8], uint8_t* odata)//idate: receive;odate: t
 
 	if (!over_temperature && enabled)
 	{
-		//20220121--hz
 		if (mode == ACE)
 		{
-			if (spinning)
+			const TickType_t now = xTaskGetTickCount();
+			if (ace_state == ACE_IDLE)
 			{
+				setangle = static_cast<float>(sum_angle) + FEEDER_STEP_COUNTS;
+				pid[position].Clear();
+				pid[speed].Clear();
+				ace_timer = now;
+				ace_jam_timer = 0;
+				ace_retry = 0;
+				ace_state = ACE_FORWARD;
 			}
-			else {
-				if (need_curcircle > 0)
-				{
-				}
-				else if (need_curcircle <= 0)
-				{
-				}
-			}
-			if (setspeed == 0 && curspeed == 0)
+
+			if (ace_state == ACE_FORWARD)
 			{
-				motor_status = 1;
-				motor_angle_status = angle[0];
+				if (fabsf(setangle - static_cast<float>(sum_angle)) <= 400.0f) // 到位容差
+				{
+					ace_retry = 0;
+					setangle += FEEDER_STEP_COUNTS; // 前进到下一个弹位
+					ace_timer = now;
+					ace_jam_timer = 0;
+				}
+				else
+				{
+					// 大电流且转速上不去持续 80ms 提前判堵；单步超过 350ms 也判堵
+					const int32_t abs_current = torque_current < 0 ? -torque_current : torque_current;
+					const int32_t abs_speed = curspeed < 0 ? -curspeed : curspeed;
+					if (abs_current >= 3800 && abs_speed < 150)
+					{
+						if (ace_jam_timer == 0)
+							ace_jam_timer = now;
+					}
+					else
+					{
+						ace_jam_timer = 0;
+					}
+
+					if ((ace_jam_timer != 0 && now - ace_jam_timer >= pdMS_TO_TICKS(80)) ||
+						now - ace_timer >= pdMS_TO_TICKS(350))
+					{
+						if (ace_retry >= 3)
+						{
+							ace_state = ACE_FAULT;
+						}
+						else
+						{
+							++ace_retry;
+							setangle = static_cast<float>(sum_angle) - FEEDER_BACK_COUNTS;
+							pid[position].Clear();
+							pid[speed].Clear();
+							ace_timer = now;
+							ace_jam_timer = 0;
+							ace_state = ACE_REVERSE;
+						}
+					}
+				}
 			}
-			if (motor_status == 1 && fabs(motor_angle_status - angle[0]) < 50)
+			else if (ace_state == ACE_REVERSE)
+			{
+				if (fabsf(setangle - static_cast<float>(sum_angle)) <= 400.0f) // 回退到位
+				{
+					ace_state = ACE_COOLDOWN;
+					ace_timer = now;
+					ace_jam_timer = 0;
+					pid[position].Clear();
+					pid[speed].Clear();
+				}
+				else if (now - ace_timer >= pdMS_TO_TICKS(300))
+				{
+					ace_state = ACE_FAULT;
+				}
+			}
+			else if (ace_state == ACE_COOLDOWN)
+			{
+				if (now - ace_timer >= pdMS_TO_TICKS(80)) // 回退后停 80ms 再试
+				{
+					setangle = static_cast<float>(sum_angle) + FEEDER_STEP_COUNTS;
+					ace_timer = now;
+					ace_jam_timer = 0;
+					pid[position].Clear();
+					pid[speed].Clear();
+					ace_state = ACE_FORWARD;
+				}
+			}
+
+			if (ace_state == ACE_FORWARD || ace_state == ACE_REVERSE)
+			{
+				const float position_error = setangle - static_cast<float>(sum_angle);
+				const float position_speed = pid[position].Position(position_error, 10000.f);
+				const float limit = static_cast<float>(maxspeed);
+				setspeed = static_cast<int32_t>(fmaxf(-limit, fminf(limit, position_speed)));
+				current = pid[speed].Position(static_cast<float>(setspeed - curspeed), 10000.f);
+				if (ace_state == ACE_REVERSE)
+					current = setrange(current, 8000); // 反向退弹电流限
+				else
+					current = setrange(current, 5500); // 前向电流限，避免硬挤弹
+				setcurrent = current;
+			}
+			else
 			{
 				current = 0;
+				setspeed = 0;
+				setcurrent = 0;
 			}
 		}
 		else if (mode == POS)
 		{
-		}
-		else if (mode == POS_MULTI)
-		{
-			// 多圈绝对位置闭环：位置环输出目标转速，速度环输出电流
-			const float position_error = setangle - static_cast<float>(sum_angle);
-			const float position_speed = pid[position].Position(position_error, 10000.f);
-			const float limit = static_cast<float>(maxspeed);
-			setspeed = static_cast<int32_t>(fmaxf(-limit, fminf(limit, position_speed)));
-			current = pid[speed].Position(static_cast<float>(setspeed - curspeed), 10000.f);
-			setcurrent = current;
-		}
-		else if (mode == SPD)
+		}		else if (mode == SPD)
 		{
 			// 转速给定限幅
 			setspeed = setrange(setspeed, maxspeed);
@@ -148,6 +219,13 @@ void Motor::Ontimer(uint8_t idata[][8], uint8_t* odata)//idate: receive;odate: t
 	else
 	{
 		current = 0;
+		if (mode == ACE)
+		{
+			ace_state = ACE_IDLE;
+			ace_retry = 0;
+			ace_jam_timer = 0;
+			setspeed = 0;
+		}
 	}
 
 	// 超转速保护：反馈转速超过电机上限 20% 时切断输出

@@ -205,12 +205,13 @@ void CONTROL::SHOOTER::Update()
 	if (target < 0) target = 0;
 	const bool run = request && target > 0;
 
-	// 过温 70℃ 或超速立即故障
-	if ((state == SPINUP || state == FEEDING || state == REVERSE) &&
+	// 过温 70℃、超速或拨弹轮 ACE 堵转故障
+	if ((state == SPINUP || state == FEEDING) &&
 		(friction[0]->temperature > 70 ||
 		 friction[1]->temperature > 70 ||
 		 feeder->temperature > 70 ||
-		 overspeed(friction[0]) || overspeed(friction[1]) || overspeed(feeder)))
+		 overspeed(friction[0]) || overspeed(friction[1]) || overspeed(feeder) ||
+		 feeder->ace_state == Motor::ACE_FAULT))
 		state = FAULT;
 
 	switch (state)
@@ -223,7 +224,6 @@ void CONTROL::SHOOTER::Update()
 		}
 		feeder->enabled = false;
 		feeder->setspeed = 0;
-		feeder->setangle = static_cast<float>(feeder->sum_angle);
 		if (run)
 		{
 			for (Motor* wheel : friction)
@@ -231,7 +231,6 @@ void CONTROL::SHOOTER::Update()
 				wheel->pid[speed].Clear();
 				wheel->enabled = true;
 			}
-			retry = 0;
 			timer = now;
 			state = SPINUP;
 		}
@@ -262,7 +261,7 @@ void CONTROL::SHOOTER::Update()
 
 		// 稳定时间到后仍达不到目标转速，按堵转处理
 		const bool in_tolerance =
-			fabsf(static_cast<float>(friction[0]->curspeed) - target) <= 80.0f && // 目标转速 ±80rpm
+			fabsf(static_cast<float>(friction[0]->curspeed) - target) <= 80.0f &&
 			fabsf(static_cast<float>(friction[1]->curspeed) - target) <= 80.0f;
 		if (!in_tolerance)
 		{
@@ -270,12 +269,8 @@ void CONTROL::SHOOTER::Update()
 			break;
 		}
 
-		// 摩擦轮稳定后才启动拨弹轮，并从当前位置拨出第一发
-		feeder->pid[position].Clear();
-		feeder->pid[speed].Clear();
+		// 摩擦轮稳定后才启动拨弹轮（步进、堵转回退由 Motor::ACE 处理）
 		feeder->enabled = true;
-		feeder->setangle = static_cast<float>(feeder->sum_angle) + FEEDER_STEP_COUNTS; // 每发前进一个弹位（计数由 label.h 的机械参数换算）
-		retry = 0;
 		timer = now;
 		state = FEEDING;
 		break;
@@ -290,51 +285,6 @@ void CONTROL::SHOOTER::Update()
 			feeder->enabled = false;
 			timer = now;
 			state = STOP_FEEDER;
-			break;
-		}
-		if (fabsf(feeder->setangle - static_cast<float>(feeder->sum_angle)) <= 400.0f) // 到位容差 400 计数
-		{
-			retry = 0;
-			feeder->setangle += FEEDER_STEP_COUNTS; // 前进一个弹位
-			timer = now;
-		}
-		else if (now - timer >= pdMS_TO_TICKS(1000) && // 1s 未到位
-			fabsf(static_cast<float>(feeder->curspeed)) < 30.0f) // 转速接近 0
-		{
-			if (retry >= 3) // 最多回退重试 3 次
-			{
-				state = FAULT;
-				break;
-			}
-			++retry;
-			// 堵弹后先回退半个弹位释放弹丸，再重新前进
-			feeder->setangle = static_cast<float>(feeder->sum_angle) - FEEDER_BACK_COUNTS; // 堵转回退（角度见 label.h 的 feeder_back_deg）
-			timer = now;
-			state = REVERSE;
-		}
-		break;
-
-	case REVERSE:
-		friction[0]->setspeed = friction[1]->setspeed = target;
-		friction[0]->enabled = friction[1]->enabled = true;
-		feeder->enabled = true;
-		if (!run)
-		{
-			feeder->enabled = false;
-			timer = now;
-			state = STOP_FEEDER;
-		}
-		else if (fabsf(feeder->setangle - static_cast<float>(feeder->sum_angle)) <= 400.0f) // 回退到位
-		{
-			// 回退到位，重新尝试拨弹
-			feeder->setangle = static_cast<float>(feeder->sum_angle) + FEEDER_STEP_COUNTS; // 再前进一个弹位
-			timer = now;
-			state = FEEDING;
-		}
-		else if (now - timer >= pdMS_TO_TICKS(1000) && // 回退也超时
-			fabsf(static_cast<float>(feeder->curspeed)) < 30.0f) // 转速接近 0
-		{
-			state = FAULT;
 		}
 		break;
 

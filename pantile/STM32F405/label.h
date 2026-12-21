@@ -29,7 +29,7 @@ struct CONFIG
 	int8_t feeder_direction = 1;       // 拨弹方向，反向时改为 -1
 	int8_t feeder_slots = 9;           // 拨弹轮槽数
 	float feeder_back_deg = 20.0f;     // 堵转回退角度（输出轴）
-	float feeder_gear_ratio = 16.0f;   // M2006 减速比
+	float feeder_gear_ratio = 36.0f;   // M2006 减速比
 };
 
 constexpr CONFIG config{};

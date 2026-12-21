@@ -29,7 +29,7 @@
 #include "Power_read.h"
 
 Motor can1_motor[CAN1_MOTOR_NUM] = {
-	Motor(M2006,POS_MULTI,supply, ID1, PID(10.f, 0.0f, 1.5f,0.f), PID(0.30f, 0.0f, 0.0f,0.f)),
+	Motor(M2006,ACE,supply, ID1, PID(10.f, 0.0f, 1.5f,0.f), PID(0.30f, 0.0f, 0.0f,0.f)),
 	Motor(M3508,SPD,shooter, ID2, PID(10.f, 0.0f, 1.5f,0.f)),
 	Motor(M3508,SPD,shooter, ID3, PID(10.f, 0.0f, 1.5f,0.f)),
 	Motor(M6020,POS,pantile, ID4, PID(10.f, 0.0f, 1.5f,0.f),PID(10.f, 0.0f, 1.5f,0.f))
