@@ -4,6 +4,7 @@
 #include "HTmotor.h"
 #include "board.h"
 #include "label.h"
+#include "RC.h"
 
 static bool overspeed(const Motor* motor)
 {
@@ -182,6 +183,7 @@ void CONTROL::SHOOTER::Update()
 		return;
 
 	const TickType_t now = xTaskGetTickCount();
+	// FIRE 档预热摩擦轮；右摇杆 ch[0] 正向越过死区才拨弹，回中暂停
 	const bool request = (ctrl.mode == CONTROL::FIRE) ||
 		(auto_shoot && ctrl.mode != CONTROL::RESET);
 
@@ -190,9 +192,11 @@ void CONTROL::SHOOTER::Update()
 	if (target > friction[1]->maxspeed) target = friction[1]->maxspeed;
 	if (target < 0) target = 0;
 	const bool run = request && target > 0;
+	const bool feed_request = run &&
+		(auto_shoot || config.feeder_stick_sign * rc.rc.ch[0] > 30);
 
 	// 过温 70℃、超速或拨弹轮 ACE 堵转故障
-	if ((state == SPINUP || state == FEEDING) &&
+	if ((state == SPINUP || state == READY || state == FEEDING) &&
 		(friction[0]->temperature > 70 ||
 		 friction[1]->temperature > 70 ||
 		 feeder->temperature > 70 ||
@@ -255,12 +259,36 @@ void CONTROL::SHOOTER::Update()
 			break;
 		}
 
-		// 摩擦轮稳定后才启动拨弹轮
-		feeder->enabled = true;
+		// 摩擦轮稳定后：摇杆推着就拨弹，否则进入 READY 预热等待
 		timer = now;
-		state = FEEDING;
+		if (feed_request)
+		{
+			feeder->enabled = true;
+			state = FEEDING;
+		}
+		else
+		{
+			state = READY;
+		}
 		break;
 	}
+
+	case READY:
+		friction[0]->setspeed = friction[1]->setspeed = target;
+		friction[0]->enabled = friction[1]->enabled = true;
+		feeder->enabled = false;
+		if (!run)
+		{
+			timer = now;
+			state = STOP_FRICTION;
+		}
+		else if (feed_request)
+		{
+			feeder->enabled = true;
+			timer = now;
+			state = FEEDING;
+		}
+		break;
 
 	case FEEDING:
 		friction[0]->setspeed = friction[1]->setspeed = target;
@@ -271,6 +299,12 @@ void CONTROL::SHOOTER::Update()
 			feeder->enabled = false;
 			timer = now;
 			state = STOP_FEEDER;
+		}
+		else if (!feed_request)
+		{
+			feeder->enabled = false;
+			timer = now;
+			state = READY;
 		}
 		break;
 

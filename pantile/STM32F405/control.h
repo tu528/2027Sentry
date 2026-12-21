@@ -43,7 +43,7 @@ public:
 
 	struct SHOOTER
 	{
-		enum STATE { IDLE, SPINUP, FEEDING, STOP_FEEDER, STOP_FRICTION, FAULT };
+		enum STATE { IDLE, SPINUP, READY, FEEDING, STOP_FEEDER, STOP_FRICTION, FAULT };
 
 		float now_bullet_speed = 0.f;
 
@@ -54,8 +54,8 @@ public:
 		bool heat_ulimit = false;
 		int16_t shoot_speed = 6000;
 
-		// 触发来源：CONTROL::FIRE 或 auto_shoot
-		// IDLE -> SPINUP -> FEEDING -> STOP_FEEDER -> STOP_FRICTION -> IDLE
+		// FIRE 档预热摩擦轮；右摇杆 ch[0] 拨弹（auto_shoot 仍可作为自动拨弹入口）
+		// IDLE -> SPINUP -> READY <-> FEEDING -> STOP_FEEDER -> STOP_FRICTION -> IDLE
 		// 拨弹步进、堵转回退和重试由 Motor 的 ACE 状态机处理
 		STATE state = IDLE;
 		TickType_t timer = 0;

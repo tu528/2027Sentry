@@ -116,7 +116,11 @@ void RC::RC_Control()
 		ctrl.chassis.speed_z = physicalSpeed(rc.ch[2], CHASSIS_MAX_YAW_RADPS);
 		ctrl.chassis.speed_x = physicalSpeed(rc.ch[1], CHASSIS_MAX_LINEAR_MPS);
 		ctrl.chassis.speed_y = physicalSpeed(-rc.ch[0], CHASSIS_MAX_LINEAR_MPS);
-		ctrl.pantile.Control_Pantile(rc.ch[3] * para.yaw_speed / -660.f, 0);
+		ctrl.pantile.Control_Pantile(physicalSpeed(rc.ch[2], para.yaw_speed), 0);
+		break;
+
+	case CONTROL::FIRE:
+		ctrl.pantile.Control_Pantile(physicalSpeed(rc.ch[2], 2000), physicalSpeed(rc.ch[3], 2000));
 		break;
 
 	case CONTROL::RESET:
