@@ -52,7 +52,7 @@ public:
 		bool fraction = false;
 		bool fullheat_shoot = false;
 		bool heat_ulimit = false;
-		int16_t shoot_speed = 6000;
+		int16_t shoot_speed = 3000;
 
 		// FIRE 档预热摩擦轮；右摇杆 ch[0] 拨弹（auto_shoot 仍可作为自动拨弹入口）
 		// IDLE -> SPINUP -> READY <-> FEEDING -> STOP_FEEDER -> STOP_FRICTION -> IDLE

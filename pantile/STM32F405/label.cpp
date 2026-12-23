@@ -11,7 +11,7 @@ void PARAMETER::Init()
 	pitch_U_max = 8.f, 
 
 	initial_pitch_U = -1.2f,
-	initial_yaw_U = 4900,
+	initial_yaw_U = 7900,
 	initial_pitch_D = 0.f;
 	initial_yaw_D = 0.f;
 

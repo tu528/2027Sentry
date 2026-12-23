@@ -15,8 +15,8 @@ static bool overspeed(const Motor* motor)
 
 
 #define MAX_SPEED 3000.0f
-#define max_yaw 1000.0f//四个限位
-#define min_yaw -1000.0f
+#define max_yaw 8192.0f//四个限位
+#define min_yaw 5000.0f
 #define max_pitch 0.5f
 #define min_pitch -0.4f
 float clamp_speed(float target)
@@ -60,7 +60,7 @@ void CONTROL::Init(std::vector<Motor*> motor)
 	DMmotor[PITCH_D].setPos = para.initial_pitch_D;
 	can1_motor[3].setangle = para.initial_yaw_U;
 	pantile.mark_pitch = para.initial_pitch_U;
-	pantile.mark_yaw_U = para.initial_yaw_U;
+	//pantile.mark_yaw_U = para.initial_yaw_U;
 	pantile.mark_yaw_D = para.initial_yaw_D;
 }
 

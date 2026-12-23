@@ -120,7 +120,9 @@ void RC::RC_Control()
 		break;
 
 	case CONTROL::FIRE:
-		ctrl.pantile.Control_Pantile(physicalSpeed(rc.ch[2], 2000), physicalSpeed(rc.ch[3], 2000));
+		if (abs(rc.ch[2]) > 30 || abs(rc.ch[3]) > 30) {
+			ctrl.pantile.Control_Pantile(rc.ch[2], rc.ch[3]);
+		}
 		break;
 
 	case CONTROL::RESET:

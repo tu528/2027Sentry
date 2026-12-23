@@ -29,13 +29,14 @@
 #include "Power_read.h"
 
 Motor can1_motor[CAN1_MOTOR_NUM] = {
-	Motor(M2006,ACE,supply, ID1, PID(10.f, 0.0f, 1.5f,0.f), PID(0.30f, 0.0f, 0.0f,0.f)),
+	Motor(M3508,SPD,shooter, ID1, PID(10.f, 0.0f, 1.5f,0.f)),
 	Motor(M3508,SPD,shooter, ID2, PID(10.f, 0.0f, 1.5f,0.f)),
-	Motor(M3508,SPD,shooter, ID3, PID(10.f, 0.0f, 1.5f,0.f)),
-	Motor(M6020,POS,pantile, ID8, PID(10.f, 0.0f, 1.5f,0.f),PID(10.f, 0.0f, 1.5f,0.f))
+	Motor(M2006,ACE,supply, ID3, PID(10.f, 0.0f, 1.5f,0.f), PID(0.30f, 0.0f, 0.0f,0.f)),
+	Motor(M6020,POS,pantile, ID8, PID(10.f, 0.0f, 1.5f,0.f),PID(5.f, 0.0f, 1.5f,0.f))
 };
 
 DMMOTOR DMmotor[3] = {
+	\
 	DMMOTOR(DM_ID1, MIT, YAW_D),
 	DMMOTOR(DM_ID2, P_S, PITCH_U),
 	DMMOTOR(DM_ID3, P_S, PITCH_D),
