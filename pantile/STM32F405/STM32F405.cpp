@@ -36,7 +36,6 @@ Motor can1_motor[CAN1_MOTOR_NUM] = {
 };
 
 DMMOTOR DMmotor[3] = {
-	\
 	DMMOTOR(DM_ID1, MIT, YAW_D),
 	DMMOTOR(DM_ID2, P_S, PITCH_U),
 	DMMOTOR(DM_ID3, P_S, PITCH_D),

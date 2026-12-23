@@ -192,6 +192,10 @@ void CONTROL::SHOOTER::Update()
 	if (target > friction[1]->maxspeed) target = friction[1]->maxspeed;
 	if (target < 0) target = 0;
 	const bool run = request && target > 0;
+	const int32_t drive_target[2] = {
+		config.friction_direction[0] * target,
+		config.friction_direction[1] * target
+	};
 	const bool feed_request = run &&
 		(auto_shoot || config.feeder_stick_sign * rc.rc.ch[0] > 30);
 
@@ -228,9 +232,11 @@ void CONTROL::SHOOTER::Update()
 
 	case SPINUP:
 	{
-		int32_t rpm = friction[0]->setspeed + 100; // 每 5ms 升 100rpm
+		const int32_t command_speed = friction[0]->setspeed < 0 ? -friction[0]->setspeed : friction[0]->setspeed;
+		int32_t rpm = command_speed + 100; // 按转速大小每 5ms 升 100rpm
 		if (rpm > target) rpm = target;
-		friction[0]->setspeed = friction[1]->setspeed = rpm;
+		friction[0]->setspeed = config.friction_direction[0] * rpm;
+		friction[1]->setspeed = config.friction_direction[1] * rpm;
 		friction[0]->enabled = friction[1]->enabled = true;
 		feeder->enabled = false;
 
@@ -251,8 +257,8 @@ void CONTROL::SHOOTER::Update()
 
 		// 稳定时间到后仍达不到目标转速，按堵转处理
 		const bool in_tolerance =
-			fabsf(static_cast<float>(friction[0]->curspeed) - target) <= 80.0f &&
-			fabsf(static_cast<float>(friction[1]->curspeed) - target) <= 80.0f;
+			fabsf(static_cast<float>(friction[0]->curspeed) - drive_target[0]) <= 80.0f &&
+			fabsf(static_cast<float>(friction[1]->curspeed) - drive_target[1]) <= 80.0f;
 		if (!in_tolerance)
 		{
 			state = FAULT;
@@ -274,7 +280,8 @@ void CONTROL::SHOOTER::Update()
 	}
 
 	case READY:
-		friction[0]->setspeed = friction[1]->setspeed = target;
+		friction[0]->setspeed = drive_target[0];
+		friction[1]->setspeed = drive_target[1];
 		friction[0]->enabled = friction[1]->enabled = true;
 		feeder->enabled = false;
 		if (!run)
@@ -291,7 +298,8 @@ void CONTROL::SHOOTER::Update()
 		break;
 
 	case FEEDING:
-		friction[0]->setspeed = friction[1]->setspeed = target;
+		friction[0]->setspeed = drive_target[0];
+		friction[1]->setspeed = drive_target[1];
 		friction[0]->enabled = friction[1]->enabled = true;
 		feeder->enabled = true;
 		if (!run)
@@ -309,7 +317,8 @@ void CONTROL::SHOOTER::Update()
 		break;
 
 	case STOP_FEEDER:
-		friction[0]->setspeed = friction[1]->setspeed = target;
+		friction[0]->setspeed = drive_target[0];
+		friction[1]->setspeed = drive_target[1];
 		friction[0]->enabled = friction[1]->enabled = true;
 		feeder->enabled = false;
 		if (run)
@@ -327,9 +336,11 @@ void CONTROL::SHOOTER::Update()
 	case STOP_FRICTION:
 	{
 		feeder->enabled = false;
-		int32_t rpm = friction[0]->setspeed - 200; // 每 5ms 降 200rpm
+		const int32_t command_speed = friction[0]->setspeed < 0 ? -friction[0]->setspeed : friction[0]->setspeed;
+		int32_t rpm = command_speed - 400; // 按转速大小每 5ms 降 400rpm
 		if (rpm < 0) rpm = 0;
-		friction[0]->setspeed = friction[1]->setspeed = rpm;
+		friction[0]->setspeed = config.friction_direction[0] * rpm;
+		friction[1]->setspeed = config.friction_direction[1] * rpm;
 		friction[0]->enabled = friction[1]->enabled = true;
 		if (run)
 		{

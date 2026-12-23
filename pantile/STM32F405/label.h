@@ -26,6 +26,7 @@
 // ===== 拨弹轮机械参数 =====
 struct CONFIG
 {
+	int8_t friction_direction[2] = { -1, 1 }; // 两个摩擦轮方向：[0]=ID1、[1]=ID2；镜像安装时一正一反
 	int8_t feeder_direction = 1;       // 拨弹方向，反向时改为 -1
 	int8_t feeder_stick_sign = 1;      // 右摇杆左右拨弹方向，反了改为 -1
 	int8_t feeder_slots = 9;           // 拨弹轮槽数
